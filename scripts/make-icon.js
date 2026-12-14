@@ -1,4 +1,4 @@
-// Generates build/icon.png (512x512): a gradient rounded square with a white "i" inside a chat bubble.
+// Generates src/icon.png (512x512): a gradient rounded square with a white "i" inside a chat bubble.
 // Pure Node (zlib) so it needs no image libraries. Run: npm run icon
 const fs = require('fs');
 const path = require('path');
@@ -73,7 +73,7 @@ const png = Buffer.concat([
   chunk('IDAT', zlib.deflateSync(raw, { level: 9 })),
   chunk('IEND', Buffer.alloc(0)),
 ]);
-const out = path.join(__dirname, '..', 'build', 'icon.png');
+const out = path.join(__dirname, '..', 'src', 'icon.png');
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, png);
 console.log('Wrote', out, png.length, 'bytes');

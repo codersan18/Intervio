@@ -1,6 +1,5 @@
-// Website implementation of the `window.intervio` API. In the desktop app, preload.js defines it instead.
+// The `window.intervio` API used by the app: settings in localStorage, AI calls via AICore.
 (() => {
-  if (window.intervio) return;
   const KEY = 'intervio:settings:v1';
   const core = window.AICore;
   const VERSION = '1.1.0';
@@ -12,7 +11,6 @@
   const save = (s) => localStorage.setItem(KEY, JSON.stringify(s));
 
   window.intervio = {
-    platform: 'web',
     getSettings: async () => core.publicView(load()),
     saveSettings: async (incoming) => {
       const next = core.merge(load(), incoming);

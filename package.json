@@ -1,79 +1,17 @@
 {
   "name": "intervio",
-  "productName": "Intervio",
   "version": "1.1.0",
-  "description": "Free, open-source desktop app to learn coding languages, practice problems and take AI mock interviews.",
-  "main": "main.js",
-  "author": {
-    "name": "codersan18",
-    "email": "codersan18@users.noreply.github.com"
-  },
+  "private": true,
+  "description": "Free, open-source website to learn coding languages, practice problems and take AI mock interviews.",
   "license": "MIT",
-  "homepage": "https://github.com/codersan18/Intervio",
+  "homepage": "https://codersan18.github.io/Intervio/",
   "repository": {
     "type": "git",
     "url": "https://github.com/codersan18/Intervio.git"
   },
   "scripts": {
-    "start": "electron .",
+    "start": "python -m http.server 8000 --directory src",
     "test": "node scripts/validate-content.js",
-    "icon": "node scripts/make-icon.js",
-    "dist": "electron-builder",
-    "dist:win": "electron-builder --win",
-    "dist:mac": "electron-builder --mac",
-    "dist:linux": "electron-builder --linux"
-  },
-  "build": {
-    "appId": "com.codersan18.intervio",
-    "productName": "Intervio",
-    "directories": {
-      "buildResources": "build",
-      "output": "dist"
-    },
-    "files": [
-      "main.js",
-      "preload.js",
-      "src/**/*",
-      "package.json"
-    ],
-    "win": {
-      "target": [
-        "nsis",
-        "portable"
-      ],
-      "icon": "build/icon.png"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "artifactName": "Intervio-Setup-${version}.${ext}"
-    },
-    "portable": {
-      "artifactName": "Intervio-Portable-${version}.${ext}"
-    },
-    "mac": {
-      "target": "dmg",
-      "category": "public.app-category.education",
-      "icon": "build/icon.png",
-      "identity": null
-    },
-    "linux": {
-      "target": [
-        "AppImage",
-        "deb"
-      ],
-      "category": "Education",
-      "icon": "build/icon.png",
-      "maintainer": "codersan18 <codersan18@users.noreply.github.com>"
-    },
-    "publish": {
-      "provider": "github",
-      "owner": "codersan18",
-      "repo": "Intervio"
-    }
-  },
-  "devDependencies": {
-    "electron": "^45.7.0",
-    "electron-builder": "^26.18.0"
+    "icon": "node scripts/make-icon.js"
   }
 }

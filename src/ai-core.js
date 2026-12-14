@@ -1,8 +1,5 @@
-// Shared AI provider + settings logic. Used by the website (window.AICore) and the desktop app (require).
-(function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.AICore = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+// AI provider calls + settings logic, exposed as window.AICore.
+window.AICore = (function () {
   const DEFAULT_SETTINGS = {
     provider: 'offline', // offline | ollama | gemini | openai
     speakQuestions: false,
@@ -123,4 +120,4 @@
   }
 
   return { DEFAULT_SETTINGS, normalize, merge, publicView, chat, ollamaModels, friendlyError };
-});
+})();
