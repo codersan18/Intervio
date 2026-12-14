@@ -26,6 +26,22 @@
     if (!l) throw new Error('addQuiz: unknown lesson ' + lessonId);
     l.quiz = (l.quiz || []).concat(quiz);
   }
+  // Chapters: reorder lessons to the outline and tag each with its chapter.
+  for (const [trackId, chapters] of Object.entries(window.TRACK_OUTLINES)) {
+    const t = window.TRACKS.find(x => x.id === trackId);
+    if (!t) throw new Error('setOutline: unknown track ' + trackId);
+    const byId = new Map(t.lessons.map(l => [l.id, l]));
+    const ordered = [];
+    for (const [chapter, ids] of chapters) for (const id of ids) {
+      const l = byId.get(id);
+      if (!l) throw new Error(`setOutline(${trackId}): unknown or repeated lesson ${id}`);
+      byId.delete(id);
+      l.chapter = chapter;
+      ordered.push(l);
+    }
+    if (byId.size) throw new Error(`setOutline(${trackId}): lessons missing from outline: ${[...byId.keys()].join(', ')}`);
+    t.lessons = ordered;
+  }
   for (const t of window.TRACKS) {
     if (legacy[t.id]) Object.assign(t, legacy[t.id]);
     t.lessons.forEach(l => { l.minutes = l.minutes || 6; });

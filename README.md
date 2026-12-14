@@ -15,9 +15,10 @@ No sign-up, no install — it runs entirely in your browser, on computers and ph
 ## Features
 
 ### Technologies (26, grouped by area)
-Short lessons for the technologies companies hire for, each ending with a quiz (550+ questions in total).
+Short lessons for the technologies companies hire for, each ending with a quiz (nearly 700 questions in total).
 
-- **Full language courses**: JavaScript (14 lessons), Python (14), TypeScript (9), SQL (11), Java (12), C# & .NET (12) and Go (12), from basics to interview-level topics such as closures, the event loop, generics, memory, concurrency and testing.
+- **JavaScript A–Z**: 42 lessons in 10 chapters (39 coding exercises, 200+ quiz questions), from the basics to regular expressions, dates, `this`, generators, Proxy, modules, promise patterns, browser APIs, memory, security, testing, design patterns and every ES2015–ES2025 feature.
+- **Full language courses**: Python (14), TypeScript (9), SQL (11), Java (12), C# & .NET (12) and Go (12), from basics to interview-level topics such as closures, the event loop, generics, memory, concurrency and testing.
 - **JavaScript, TypeScript, Python and SQL** lessons also have a code editor and an automatically checked exercise.
 - **Code challenges**: "What does this print?" and "find the bug" questions with real code, the way interviewers ask them.
 

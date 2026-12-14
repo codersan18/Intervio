@@ -368,6 +368,7 @@
           <div class="card lesson-list">
             <div class="row" style="padding:4px 4px 10px"><h3 class="spacer" style="margin:0">Lessons</h3><span class="muted small">${n}/${track.lessons.length} completed</span></div>
             ${track.lessons.map((l, i) => `
+              ${l.chapter && l.chapter !== (track.lessons[i - 1] || {}).chapter ? `<div class="chapter-head">${esc(l.chapter)}</div>` : ''}
               <div class="lesson-row" data-lesson="${l.id}">
                 <div class="lesson-num ${Store.data.lessons[l.id] ? 'done' : ''}">${Store.data.lessons[l.id] ? '✓' : i + 1}</div>
                 <div class="spacer"><b>${esc(l.title)}</b><div class="muted small">${lessonKind(l, track)}</div></div>
@@ -468,7 +469,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
         view.className = 'view full';
         view.innerHTML = `${topbar}
           <div class="reader"><article class="lesson-body card">
-            <div class="muted small">${esc(track.name)} · Lesson ${idx + 1} of ${track.lessons.length}</div>
+            <div class="muted small">${esc(track.name)}${l.chapter ? ` · ${esc(l.chapter)}` : ""} · Lesson ${idx + 1} of ${track.lessons.length}</div>
             <h2 style="margin-top:4px">${esc(l.title)}</h2>
             ${l.body}
             <h3 style="margin-top:18px">Example</h3>
@@ -491,7 +492,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
             ${sampleDb}
             <h3 style="margin-top:16px">Example</h3>
             <pre><code>${esc(l.code)}</code></pre>
-            <button class="btn sm" id="load-example">Load example into editor</button>
+            ${l.exampleRuns === false ? '<p class="muted small">This example uses browser or project features (the DOM, network, imports or the newest APIs), so read it rather than run it here.</p>' : '<button class="btn sm" id="load-example">Load example into editor</button>'}
             <div class="exercise">
               <h3>Exercise</h3>
               <p>${l.exercise.task}</p>
@@ -534,7 +535,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
       if ($('#quiz')) mountQuiz($('#quiz'));
       $('#run').onclick = () => run(false);
       $('#check').onclick = () => run(true);
-      $('#load-example').onclick = () => ed.set(l.code);
+      if ($('#load-example')) $('#load-example').onclick = () => ed.set(l.code);
       $('#load-starter').onclick = () => ed.set(l.exercise.starter);
       $('#show-sol').onclick = () => { if (confirm('Show the solution? Try it yourself first — that is how it sticks.')) ed.set(l.exercise.solution); };
       if (track.lang === 'py') window.Runner.warmPython();

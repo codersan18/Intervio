@@ -17,6 +17,9 @@ window.EX = (task, starter, solution, expected) => ({ task, starter, solution, e
 window.EXTRA_LESSONS = window.EXTRA_LESSONS || [];   // [trackId, [lessons], afterLessonId?]
 window.EXTRA_QUIZZES = window.EXTRA_QUIZZES || {};   // lessonId → [questions]
 window.addLessons = (trackId, lessons, after) => window.EXTRA_LESSONS.push([trackId, lessons, after]); // after = lesson id to insert behind (default: end)
+window.TRACK_OUTLINES = window.TRACK_OUTLINES || {}; // trackId → [[chapter, [lessonIds…]], …]
+/** Orders a track's lessons into chapters. Every lesson of the track must appear exactly once. */
+window.setOutline = (trackId, chapters) => { window.TRACK_OUTLINES[trackId] = chapters; };
 window.addQuiz = (lessonId, quiz) => { window.EXTRA_QUIZZES[lessonId] = (window.EXTRA_QUIZZES[lessonId] || []).concat(quiz); };
 window.IQ = (q, keywords, answer) => ({ q, keywords: keywords.split(';'), answer });     // interview question
 window.addTrack = (t) => {

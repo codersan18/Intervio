@@ -51,7 +51,7 @@ const workerSrc = fs.readFileSync(path.join(root, 'src', 'workers', 'js-worker.j
 
 function runJsWorker(payload) {
   return new Promise((resolve) => {
-    const ctx = { setTimeout, JSON, Promise, Map, Set, Error };
+    const ctx = { setTimeout, clearTimeout, JSON, Promise, Map, Set, Error, structuredClone, EventTarget, Event, CustomEvent, URL, URLSearchParams, TextEncoder, AbortController, performance, crypto };
     ctx.self = ctx;
     ctx.postMessage = resolve;
     vm.createContext(ctx);
@@ -193,8 +193,10 @@ function runPy(code) {
       } else if (track.lang === 'js') {
         const sol = await runJsWorker({ mode: 'run', code: ex.solution });
         if (!sol.ok || normalize(sol.output) !== normalize(ex.expected)) fail(`${l.id}: solution output ${JSON.stringify(sol.output || sol.error)} ≠ expected ${JSON.stringify(ex.expected)}`);
-        const ex1 = await runJsWorker({ mode: 'run', code: l.code });
-        if (!ex1.ok) fail(`${l.id}: example code errors: ${ex1.error}`);
+        if (l.exampleRuns !== false) {   // false: the example needs a real page, network or newer runtime
+          const ex1 = await runJsWorker({ mode: 'run', code: l.code });
+          if (!ex1.ok) fail(`${l.id}: example code errors: ${ex1.error}`);
+        }
         const st = await runJsWorker({ mode: 'run', code: ex.starter });
         if (st.ok && normalize(st.output) === normalize(ex.expected)) fail(`${l.id}: starter already passes`);
       } else if (python) {
