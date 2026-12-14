@@ -14,19 +14,24 @@ No sign-up, no install — it runs entirely in your browser, on computers and ph
 
 ## Features
 
-### 📚 Learn
-Short, interactive lessons with a code editor built in. Every lesson has a runnable example and an exercise that is checked automatically.
-- **JavaScript** — variables, loops, functions, arrays, objects, strings, closures, classes, async/await
-- **Python** — types, loops, functions, lists, dicts & sets, strings, OOP, exceptions
-- **Data Structures & Algorithms** — Big-O, hash maps, two pointers, sliding window, stacks, binary search, recursion
+### Technologies (26, grouped by area)
+Short lessons for the technologies companies hire for. Lessons in JavaScript, TypeScript, Python and SQL have a code editor and an automatically checked exercise; the others end with a quiz.
 
-### 💪 Practice (workouts)
+| Area | Technologies |
+|---|---|
+| Fundamentals | JavaScript, Python, Data Structures & Algorithms |
+| Frontend | HTML, CSS, TypeScript, React, Angular, Next.js |
+| Backend | Java, Spring Boot, Node.js, C# & .NET, Go, REST APIs & Microservices, System Design |
+| Data & Databases | SQL (runs on a sample database in your browser), PostgreSQL, MongoDB, Python for Data (pandas) |
+| Cloud & DevOps | Git, Linux & Bash, Docker, Kubernetes, AWS & Azure, CI/CD |
+
+### Coding practice
 16 interview-style coding problems (Easy → Hard) such as Two Sum, Valid Parentheses, Merge Intervals, Number of Islands and Coin Change. Solve them in **JavaScript or Python**; your code runs against test cases right inside the app. Get hints, ask the AI for a personalised hint, or reveal the solution.
 
-### 🎤 AI mock interviews
-Realistic interviews for **Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR** roles at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
+### AI mock interviews
+Realistic interviews for 28 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 
-### 📈 Progress tracking & accounts
+### Progress tracking & accounts
 Dashboard with completed lessons, solved problems, interview scores and a daily streak. Use it as a guest (progress stays in your browser), or **create a free account** to save your progress and continue on any device. Guest progress is added to your account when you sign up.
 
 Accounts use [Neon](https://neon.com) Auth (email + password) and a Postgres table reached through the Neon Data API. Row-level security means each user can only read and write their own progress. AI API keys are never saved to your account.
@@ -46,7 +51,7 @@ API keys stay in your browser and are only sent to the provider you choose.
 
 > **Ollama on the website:** browsers need Ollama's permission to talk to it. Set the environment variable `OLLAMA_ORIGINS=https://codersan18.github.io` and restart Ollama.
 
-> Python runs in the browser with [Pyodide](https://pyodide.org). The first time you run Python it downloads the runtime (~10 MB).
+> Code runs in your browser: Python with [Pyodide](https://pyodide.org) (~10 MB on first use), TypeScript with the official compiler (~3 MB) and SQL with [sql.js](https://sql.js.org) (SQLite).
 
 ## Run from source
 
@@ -63,7 +68,7 @@ Every push to `main` redeploys the website to GitHub Pages automatically.
 | Command | What it does |
 |---|---|
 | `npm start` | Serve the site at http://localhost:8000 (needs Python) |
-| `npm test` | Verify every lesson and problem solution produces the expected output (needs Node.js 20+; Python too for the Python content) |
+| `npm test` | Verify every lesson and problem solution produces the expected output (needs Node.js 20+ and `npm install` for TypeScript; Python too for the Python and SQL content) |
 | `npm run icon` | Regenerate `src/icon.png` |
 
 ## Project structure
@@ -75,7 +80,7 @@ src/                    The website (deployed to GitHub Pages as-is)
   web-bridge.js         Browser storage for settings
   interview.js          Mock interview engine (AI + offline)
   runner.js             Code execution manager (time limits)
-  workers/              Sandboxed JavaScript and Python (Pyodide) runners
+  workers/              Sandboxed JavaScript, TypeScript, Python (Pyodide) and SQL (sql.js) runners
   data/                 Lessons, practice problems, interview question bank
 scripts/                Content validator, icon generator
 ```

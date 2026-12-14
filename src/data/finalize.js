@@ -1,0 +1,39 @@
+// Runs after all content files: tags the original tracks with a category and turns every
+// technology track that has an interview bank into a mock-interview role.
+(() => {
+  const legacy = {
+    javascript: { category: 'fundamentals', icon: 'JS', roleId: 'frontend' },
+    python: { category: 'fundamentals', icon: 'Py', roleId: 'python' },
+    dsa: { category: 'fundamentals', icon: 'DSA', roleId: 'dsa', color: '#22c55e' },
+  };
+  for (const t of window.TRACKS) {
+    if (legacy[t.id]) Object.assign(t, legacy[t.id]);
+    t.lessons.forEach(l => { l.minutes = l.minutes || 6; });
+  }
+  // Order tracks by category order.
+  const catOrder = window.CATEGORIES.map(c => c.id);
+  window.TRACKS.sort((a, b) => catOrder.indexOf(a.category) - catOrder.indexOf(b.category));
+
+  const roleMeta = {
+    frontend: { category: 'frontend', icon: 'FE', color: '#8b5cf6' },
+    backend: { category: 'backend', icon: 'BE', color: '#0ea5e9' },
+    python: { category: 'fundamentals', icon: 'Py', color: '#3776ab' },
+    java: { category: 'backend', icon: 'Jv', color: '#f89820' },
+    dsa: { category: 'fundamentals', icon: 'DSA', color: '#22c55e' },
+    sql: { category: 'data', icon: 'SQL', color: '#38bdf8' },
+    behavioral: { category: 'general', icon: 'HR', color: '#f59e0b' },
+  };
+  for (const r of window.INTERVIEW_ROLES) Object.assign(r, roleMeta[r.id] || {});
+  for (const t of window.TRACKS) {
+    if (!t.interview) continue;
+    window.INTERVIEW_ROLES.push({
+      id: t.id, name: t.name, icon: t.icon, color: t.color, category: t.category,
+      desc: t.blurb, topics: t.interview.topics, questions: t.interview.questions,
+    });
+    t.roleId = t.id;
+  }
+  window.INTERVIEW_CATEGORIES = [
+    { id: 'general', name: 'General' },
+    ...window.CATEGORIES.map(c => ({ id: c.id, name: c.name })),
+  ];
+})();

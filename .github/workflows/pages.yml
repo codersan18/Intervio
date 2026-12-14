@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Install TypeScript (used to check TypeScript lessons)
+        run: npm ci
       - name: Verify content
         run: node scripts/validate-content.js
       - uses: actions/configure-pages@v5

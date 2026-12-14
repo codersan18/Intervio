@@ -7,9 +7,45 @@ const vm = require('vm');
 const { spawnSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
-const win = {};
-for (const f of ['lessons.js', 'problems.js', 'interview-bank.js']) {
-  vm.runInNewContext(fs.readFileSync(path.join(root, 'src', 'data', f), 'utf8'), { window: win });
+// Load content in the same order as index.html.
+const html = fs.readFileSync(path.join(root, 'src', 'index.html'), 'utf8');
+const dataFiles = [...html.matchAll(/<script src="(data\/[^"]+)"/g)].map(m => m[1]);
+// As in a browser, `window` is the global object, so content files can call helpers like addTrack() directly.
+const ctx = vm.createContext({});
+ctx.window = ctx;
+const win = ctx;
+for (const f of dataFiles) vm.runInContext(fs.readFileSync(path.join(root, 'src', f), 'utf8'), ctx, { filename: f });
+
+// TypeScript: the compiler comes from the dev dependency (npm install), same version the website loads.
+function loadTs() {
+  try { return require('typescript'); } catch (_) { return null; }
+}
+function transpile(ts, code) {
+  const out = ts.transpileModule(code, { reportDiagnostics: true, compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None, strict: true } });
+  const errs = (out.diagnostics || []).filter(d => d.category === ts.DiagnosticCategory.Error);
+  if (errs.length) return { error: errs.map(d => ts.flattenDiagnosticMessageText(d.messageText, ' ')).join('; ') };
+  return { js: out.outputText.replace(/^"use strict";\s*/, '').replace(/^export \{\};?\s*$/m, '') };
+}
+
+// SQL: run with CPython's sqlite3, formatting rows exactly like src/workers/sql-worker.js.
+const SQL_RUNNER = `
+import sqlite3, sys
+db = sqlite3.connect(':memory:')
+db.executescript(sys.argv[1])
+cur = db.cursor()
+rows = []
+for stmt in [s for s in sys.argv[2].split(';') if s.strip()]:
+    cur.execute(stmt)
+    if cur.description: rows = cur.fetchall()
+def cell(v):
+    if v is None: return 'NULL'
+    if isinstance(v, float) and v.is_integer(): return str(int(v))
+    return str(v)
+print(chr(10).join(' | '.join(cell(v) for v in r) for r in rows))
+`;
+function runSql(query) {
+  const r = spawnSync(python, ['-I', '-c', SQL_RUNNER, win.SQL_SAMPLE_DB, query], { encoding: 'utf8', timeout: 20000 });
+  return { out: r.stdout, err: r.stderr, status: r.status };
 }
 const workerSrc = fs.readFileSync(path.join(root, 'src', 'workers', 'js-worker.js'), 'utf8');
 
@@ -43,13 +79,58 @@ function runPy(code) {
 }
 
 (async () => {
+  console.log('Catalogue');
+  const cats = new Set(win.CATEGORIES.map(c => c.id));
+  const lessonIds = new Set(), trackIds = new Set();
+  for (const track of win.TRACKS) {
+    if (trackIds.has(track.id)) fail(`duplicate track id ${track.id}`);
+    trackIds.add(track.id);
+    if (!cats.has(track.category)) fail(`${track.id}: unknown category ${track.category}`);
+    for (const f of ['name', 'icon', 'color', 'blurb']) if (!track[f]) fail(`${track.id}: missing ${f}`);
+    if (!track.roleId || !win.INTERVIEW_ROLES.some(r => r.id === track.roleId)) fail(`${track.id}: no mock interview role`);
+    for (const l of track.lessons) {
+      if (lessonIds.has(l.id)) fail(`duplicate lesson id ${l.id}`);
+      lessonIds.add(l.id);
+    }
+  }
+  console.log(`  ✓ ${win.TRACKS.length} technologies in ${cats.size} areas, ${lessonIds.size} lessons`);
+  const ts = loadTs();
+  if (!ts) console.log('  (TypeScript not installed — run npm install to check TypeScript lessons)');
+
   console.log('Lessons');
   for (const track of win.TRACKS) {
     for (const l of track.lessons) {
-      for (const field of ['id', 'title', 'body', 'code', 'exercise']) if (!l[field]) fail(`${l.id}: missing ${field}`);
-      const ex = l.exercise;
+      for (const field of ['id', 'title', 'body', 'code']) if (!l[field]) fail(`${l.id}: missing ${field}`);
       checks++;
-      if (track.lang === 'js') {
+      if (!l.exercise) {
+        if (!Array.isArray(l.quiz) || l.quiz.length < 3) fail(`${l.id}: needs an exercise or at least 3 quiz questions`);
+        for (const q of l.quiz || []) {
+          if (!q.q || !q.explain || !Array.isArray(q.options) || q.options.length < 2) fail(`${l.id}: incomplete quiz question ${q.q}`);
+          else if (!(q.answer >= 0 && q.answer < q.options.length)) fail(`${l.id}: quiz answer index out of range for "${q.q}"`);
+          else if (new Set(q.options).size !== q.options.length) fail(`${l.id}: duplicate options in "${q.q}"`);
+        }
+        console.log(`  ✓ ${track.id}/${l.id} (quiz)`);
+        continue;
+      }
+      const ex = l.exercise;
+      if (track.lang === 'ts') {
+        if (!ts) { console.log(`  - ${track.id}/${l.id} skipped (no TypeScript)`); continue; }
+        const run = async (code) => { const t = transpile(ts, code); return t.error ? { ok: false, error: t.error } : runJsWorker({ mode: 'run', code: t.js }); };
+        const sol = await run(ex.solution);
+        if (!sol.ok || normalize(sol.output) !== normalize(ex.expected)) fail(`${l.id}: solution output ${JSON.stringify(sol.output || sol.error)} ≠ expected ${JSON.stringify(ex.expected)}`);
+        const ex1 = await run(l.code);
+        if (!ex1.ok) fail(`${l.id}: example code errors: ${ex1.error}`);
+        const st = await run(ex.starter);
+        if (st.ok && normalize(st.output) === normalize(ex.expected)) fail(`${l.id}: starter already passes`);
+      } else if (track.lang === 'sql') {
+        if (!python) { console.log(`  - ${track.id}/${l.id} skipped (no Python for sqlite3)`); continue; }
+        const sol = runSql(ex.solution);
+        if (sol.status !== 0 || normalize(sol.out) !== normalize(ex.expected)) fail(`${l.id}: solution output ${JSON.stringify(sol.out || sol.err)} ≠ expected ${JSON.stringify(ex.expected)}`);
+        const ex1 = runSql(l.code);
+        if (ex1.status !== 0) fail(`${l.id}: example query errors: ${ex1.err}`);
+        const st = runSql(ex.starter);
+        if (st.status === 0 && normalize(st.out) === normalize(ex.expected)) fail(`${l.id}: starter already passes`);
+      } else if (track.lang === 'js') {
         const sol = await runJsWorker({ mode: 'run', code: ex.solution });
         if (!sol.ok || normalize(sol.output) !== normalize(ex.expected)) fail(`${l.id}: solution output ${JSON.stringify(sol.output || sol.error)} ≠ expected ${JSON.stringify(ex.expected)}`);
         const ex1 = await runJsWorker({ mode: 'run', code: l.code });

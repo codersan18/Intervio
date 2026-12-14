@@ -1,10 +1,10 @@
-// Code execution manager: JavaScript runs in a fresh worker per run; Python keeps one warm Pyodide worker.
+// Code execution manager.
+// JavaScript runs in a fresh worker per run. Python (Pyodide), TypeScript (compiler) and SQL (sql.js)
+// keep one warm worker each, because their runtimes are downloaded once and reused.
 window.Runner = (() => {
   const JS_TIMEOUT = 5000;
-  const PY_TIMEOUT = 10000;
-  const PY_LOAD_TIMEOUT = 120000;
-  let pyWorker = null;
-  let pyReady = null;
+  const RUN_TIMEOUT = 10000;
+  const LOAD_TIMEOUT = 120000;
 
   function once(worker, message, timeoutMs, onTimeout) {
     return new Promise((resolve) => {
@@ -25,32 +25,45 @@ window.Runner = (() => {
     return res;
   }
 
-  function resetPy() {
-    if (pyWorker) pyWorker.terminate();
-    pyWorker = null; pyReady = null;
+  // A lazily started worker that stays warm between runs.
+  function warmWorker(file, loadingText) {
+    let worker = null, ready = null;
+    const reset = () => { if (worker) worker.terminate(); worker = null; ready = null; };
+    const ensure = (onStatus) => {
+      if (ready) return ready;
+      worker = new Worker(file);
+      onStatus && onStatus(loadingText);
+      ready = once(worker, { type: 'init' }, LOAD_TIMEOUT, reset).then((r) => {
+        if (!r.ok) { reset(); throw new Error(r.error); }
+        return true;
+      });
+      return ready;
+    };
+    const send = async (payload, onStatus) => {
+      try { await ensure(onStatus); } catch (err) { return { ok: false, error: String(err.message || err) }; }
+      onStatus && onStatus('Running…');
+      return once(worker, payload, RUN_TIMEOUT, reset);
+    };
+    return { ensure, send };
   }
 
-  function ensurePy(onStatus) {
-    if (pyReady) return pyReady;
-    pyWorker = new Worker('workers/py-worker.js');
-    onStatus && onStatus('Loading Python runtime (first run downloads ~10 MB)…');
-    pyReady = once(pyWorker, { type: 'init' }, PY_LOAD_TIMEOUT, resetPy).then((r) => {
-      if (!r.ok) { resetPy(); throw new Error(r.error); }
-      return true;
-    });
-    return pyReady;
+  const py = warmWorker('workers/py-worker.js', 'Loading Python runtime (first run downloads ~10 MB)…');
+  const ts = warmWorker('workers/ts-worker.js', 'Loading TypeScript compiler (first run downloads ~3 MB)…');
+  const sql = warmWorker('workers/sql-worker.js', 'Loading SQL engine…');
+
+  async function runTS(payload, onStatus) {
+    const compiled = await ts.send({ code: payload.code }, onStatus);
+    if (!compiled.ok) return compiled;
+    return runJS({ ...payload, code: compiled.js });
   }
 
-  async function runPy(payload, onStatus) {
-    try { await ensurePy(onStatus); } catch (err) { return { ok: false, error: String(err.message || err) }; }
-    onStatus && onStatus('Running…');
-    return once(pyWorker, payload, PY_TIMEOUT, resetPy);
-  }
-
-  /** lang: 'js' | 'py'. payload: {mode:'run'|'test', code, fnName?, tests?} */
+  /** lang: 'js' | 'ts' | 'py' | 'sql'. payload: {mode:'run'|'test', code, fnName?, tests?} */
   function run(lang, payload, onStatus) {
-    return lang === 'py' ? runPy(payload, onStatus) : runJS(payload);
+    if (lang === 'py') return py.send(payload, onStatus);
+    if (lang === 'ts') return runTS(payload, onStatus);
+    if (lang === 'sql') return sql.send({ code: payload.code, setup: window.SQL_SAMPLE_DB }, onStatus);
+    return runJS(payload);
   }
 
-  return { run, warmPython: () => ensurePy().catch(() => {}) };
+  return { run, warmPython: () => py.ensure().catch(() => {}) };
 })();

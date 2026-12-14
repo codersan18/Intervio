@@ -1,4 +1,4 @@
-/* Intervio renderer: views for Dashboard, Learn, Practice, Mock Interview and Settings. */
+/* Intervio renderer: views for Dashboard, Technologies, Coding practice, Mock interviews, Account and Settings. */
 (() => {
   // ---------------- Utilities ----------------
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -142,7 +142,8 @@
     current = { name, params };
     if (cleanup) { try { cleanup(); } catch (_) { /* ignore */ } cleanup = null; }
     window.speechSynthesis && window.speechSynthesis.cancel();
-    $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+    const NAV_OF = { track: 'learn', lesson: 'learn', problem: 'practice', session: 'interview', report: 'interview' };
+    $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === (NAV_OF[name] || name)));
     view.className = 'view';
     view.scrollTop = 0;
     (VIEWS[name] || VIEWS.dashboard)(params);
@@ -201,12 +202,16 @@
 
   function renderRun(out, res, { expected } = {}) {
     const parts = [];
-    if (res.output) parts.push(`<div>${esc(res.output)}</div>`);
+    if (res.table) {
+      parts.push(`<table class="result"><thead><tr>${res.table.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>` +
+        res.table.rows.slice(0, 200).map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('') + '</tbody></table>' +
+        `<div class="hint small">${res.table.rows.length} row${res.table.rows.length === 1 ? '' : 's'}</div>`);
+    } else if (res.output) parts.push(`<div>${esc(res.output)}</div>`);
     if (!res.ok) parts.push(`<div class="err">${esc(res.error)}</div>`);
     if (res.ok && !res.output && !res.results) parts.push('<div class="hint">(no output — use console.log / print)</div>');
     if (expected !== undefined && res.ok) {
       const pass = (res.output || '').replace(/\r/g, '').trim() === expected.trim();
-      parts.push(pass ? '<div class="ok">✔ Output matches — exercise complete!</div>'
+      parts.push(pass ? '<div class="ok">✔ Correct — exercise complete.</div>'
         : `<div class="hint">Expected output:\n${esc(expected)}</div>`);
       out.innerHTML = parts.join('');
       return pass;
@@ -217,6 +222,28 @@
 
   // ---------------- Views ----------------
   const allLessons = () => window.TRACKS.flatMap(t => t.lessons.map(l => ({ ...l, track: t })));
+  const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };
+  /** Indexes 0..n-1 in a stable pseudo-random order derived from `seed`, so quiz answers aren't always in the same spot. */
+  function shuffled(n, seed) {
+    let h = 2166136261;
+    for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    const rand = () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+    const a = [...Array(n).keys()];
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  /** A small coloured tile with the technology's short name (or the emoji saved with older interviews). */
+  const badge = (x, size = '') => `<span class="tech-badge ${size}" style="--c:${x.color || '#64748b'}">${esc(x.icon || '•')}</span>`;
+  function trackCard(t) {
+    const n = t.lessons.filter(l => Store.data.lessons[l.id]).length;
+    const hands = t.lessons.some(l => l.exercise);
+    return `<div class="card click tech-card" data-track="${t.id}">
+      <div class="row">${badge(t)}<h3 class="spacer" style="margin:0">${esc(t.name)}</h3>${n === t.lessons.length ? '<span class="pill done">Done</span>' : ''}</div>
+      <p class="muted small" style="margin:10px 0 12px">${esc(t.blurb)}</p>
+      <div class="row small muted"><span>${t.lessons.length} lessons · ${hands ? 'Hands-on code' : 'Quizzes'}${t.roleId ? ' · Interview' : ''}</span><span class="spacer"></span><span>${n}/${t.lessons.length}</span></div>
+      <div class="progress" style="margin-top:6px"><div style="width:${(n / t.lessons.length) * 100}%"></div></div>
+    </div>`;
+  }
 
   const VIEWS = {
     // ===== Dashboard =====
@@ -227,91 +254,129 @@
       const solved = Object.keys(d.solved).length;
       const scored = d.interviews.filter(i => typeof i.report?.overall === 'number');
       const avg = scored.length ? Math.round(scored.reduce((a, i) => a + i.report.overall, 0) / scored.length) : null;
-      const next = lessons.find(l => !d.lessons[l.id]);
+      const lastTrack = window.TRACKS.find(t => t.id === d.lastTrack);
+      const next = (lastTrack && lastTrack.lessons.map(l => ({ ...l, track: lastTrack })).find(l => !d.lessons[l.id])) || lessons.find(l => !d.lessons[l.id]);
       const nextProblem = window.PROBLEMS.find(p => !d.solved[p.id]);
-      const hour = new Date().getHours();
-      const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+      const u = window.Cloud.user;
 
       view.innerHTML = `
-        <div class="hero">
-          <h1>${greet}! Ready to ace your next interview? 🚀</h1>
-          <p class="muted">Learn a language, work out on coding problems, then test yourself in a realistic AI mock interview. Everything here is free.</p>
-          <div class="row" style="margin-top:14px">
-            <button class="btn primary" data-go="interview">🎤 Start a mock interview</button>
-            <button class="btn" data-go="practice">💪 Practice a problem</button>
-            <button class="btn" data-go="learn">📚 Continue learning</button>
-          </div>
-        </div>
-        ${window.Cloud.user ? '' : `<div class="card row" style="margin-bottom:18px;border-color:rgba(124,108,255,.45)">
-          <span style="font-size:22px">💾</span>
-          <div class="spacer"><b>Save your progress</b><div class="muted small">Right now your progress lives only in this browser. Create a free account to keep it safe and use it on any device.</div></div>
-          <button class="btn primary" data-go="account">Create free account</button>
+        <div class="page-head"><div><h1>${u ? `Welcome back, ${esc(u.name)}` : 'Dashboard'}</h1>
+          <p>Pick a technology, learn the essentials, practise, then test yourself in a mock interview.</p></div>
+          <button class="btn primary" data-go="interview">Start a mock interview</button></div>
+        ${u ? '' : `<div class="notice">
+          <div class="spacer"><b>Your progress is only saved in this browser.</b> <span class="muted">Sign in to keep it safe and use it on any device.</span></div>
+          <button class="btn sm" data-go="account">Sign in</button>
         </div>`}
         <div class="grid cols-4" style="margin-bottom:18px">
-          <div class="card stat"><div class="num">${doneLessons}<span class="muted small"> / ${lessons.length}</span></div><div class="lbl">Lessons completed</div></div>
-          <div class="card stat"><div class="num">${solved}<span class="muted small"> / ${window.PROBLEMS.length}</span></div><div class="lbl">Problems solved</div></div>
-          <div class="card stat"><div class="num">${d.interviews.length}</div><div class="lbl">Mock interviews${avg !== null ? ` · avg ${avg}%` : ''}</div></div>
-          <div class="card stat"><div class="num">${Store.streak()} 🔥</div><div class="lbl">Day streak</div></div>
+          <div class="card stat"><div class="lbl">Lessons completed</div><div class="num">${doneLessons}<span class="muted small"> / ${lessons.length}</span></div></div>
+          <div class="card stat"><div class="lbl">Problems solved</div><div class="num">${solved}<span class="muted small"> / ${window.PROBLEMS.length}</span></div></div>
+          <div class="card stat"><div class="lbl">Mock interviews</div><div class="num">${d.interviews.length}${avg !== null ? `<span class="muted small"> · avg ${avg}%</span>` : ''}</div></div>
+          <div class="card stat"><div class="lbl">Day streak</div><div class="num">${Store.streak()}<span class="muted small"> day${Store.streak() === 1 ? '' : 's'}</span></div></div>
         </div>
-        <div class="grid cols-2">
-          <div class="card">
-            <h3>Up next</h3>
-            ${next ? `<div class="list-item"><span class="track-dot" style="background:${next.track.color}"></span><div class="spacer"><b>${esc(next.title)}</b><div class="muted small">${esc(next.track.name)} · ${next.minutes} min</div></div><button class="btn sm" data-lesson="${next.track.id}:${next.id}">Open</button></div>`
-              : '<div class="list-item">🎉 You finished every lesson!</div>'}
-            ${nextProblem ? `<div class="list-item"><span>💪</span><div class="spacer"><b>${esc(nextProblem.title)}</b><div class="muted small">${nextProblem.difficulty} · ${nextProblem.tags.join(', ')}</div></div><button class="btn sm" data-problem="${nextProblem.id}">Solve</button></div>`
-              : '<div class="list-item">🏆 You solved every problem!</div>'}
-            <h3 style="margin-top:16px">Learning tracks</h3>
-            ${window.TRACKS.map(t => {
-              const n = t.lessons.filter(l => d.lessons[l.id]).length;
-              return `<div style="margin:10px 0"><div class="row small"><span class="track-dot" style="background:${t.color}"></span>${esc(t.name)}<span class="spacer"></span><span class="muted">${n}/${t.lessons.length}</span></div><div class="progress" style="margin-top:5px"><div style="width:${(n / t.lessons.length) * 100}%"></div></div></div>`;
-            }).join('')}
+        <div class="dash-grid">
+          <div class="stack">
+            <div class="card">
+              <h3>Continue</h3>
+              ${next ? `<div class="list-item">${badge(next.track)}<div class="spacer"><b>${esc(next.title)}</b><div class="muted small">${esc(next.track.name)} · ${next.exercise ? 'Code exercise' : 'Quiz'} · ${next.minutes} min</div></div><button class="btn sm primary" data-lesson="${next.track.id}:${next.id}">Open lesson</button></div>`
+                : '<div class="list-item muted">You have completed every lesson.</div>'}
+              ${nextProblem ? `<div class="list-item">${badge({ icon: '</>', color: '#64748b' })}<div class="spacer"><b>${esc(nextProblem.title)}</b><div class="muted small">Coding problem · ${nextProblem.difficulty} · ${nextProblem.tags.join(', ')}</div></div><button class="btn sm" data-problem="${nextProblem.id}">Solve</button></div>`
+                : '<div class="list-item muted">You have solved every problem.</div>'}
+            </div>
+            <div class="card">
+              <div class="row"><h3 class="spacer" style="margin:0">Explore by area</h3><button class="btn sm ghost" data-go="learn">All technologies →</button></div>
+              <div class="area-grid">
+                ${window.CATEGORIES.map(c => {
+                  const tracks = window.TRACKS.filter(t => t.category === c.id);
+                  const total = tracks.reduce((a, t) => a + t.lessons.length, 0);
+                  const done = tracks.reduce((a, t) => a + t.lessons.filter(l => d.lessons[l.id]).length, 0);
+                  return `<button class="area" data-area="${c.id}">
+                    <b>${esc(c.name)}</b>
+                    <span class="muted small">${tracks.map(t => esc(t.name)).join(', ')}</span>
+                    <span class="progress"><span style="width:${total ? (done / total) * 100 : 0}%"></span></span>
+                    <span class="muted small">${done}/${total} lessons</span>
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>
           </div>
           <div class="card">
             <h3>Recent mock interviews</h3>
             ${d.interviews.length ? d.interviews.slice(-6).reverse().map(i => `
               <div class="list-item">
-                <span style="font-size:20px">${i.role.icon}</span>
+                ${badge(i.role)}
                 <div class="spacer"><b>${esc(i.role.name)}</b><div class="muted small">${esc(i.level)} · ${timeAgo(i.startedAt)}</div></div>
                 ${typeof i.report?.overall === 'number' ? `<b style="color:${scoreColor(i.report.overall)}">${i.report.overall}%</b>` : ''}
                 <button class="btn sm" data-report="${i.id}">View</button>
-              </div>`).join('') : '<div class="empty">No interviews yet. Take your first one — it only takes 10 minutes.</div>'}
+              </div>`).join('') : `<div class="empty">No interviews yet.<br><button class="btn sm" data-go="interview" style="margin-top:10px">Take your first one</button></div>`}
           </div>
         </div>`;
       view.addEventListener('click', dashClicks);
       cleanup = () => view.removeEventListener('click', dashClicks);
     },
 
-    // ===== Learn =====
-    learn({ trackId } = {}) {
-      const track = window.TRACKS.find(t => t.id === trackId);
-      if (!track) {
-        view.innerHTML = `
-          <div class="page-head"><div><h1>Learn</h1><p>Short lessons with runnable examples and a mini exercise at the end of each.</p></div></div>
-          <div class="grid cols-3">
-            ${window.TRACKS.map(t => {
-              const n = t.lessons.filter(l => Store.data.lessons[l.id]).length;
-              return `<div class="card click" data-track="${t.id}">
-                <div class="row"><span class="track-dot" style="background:${t.color};width:14px;height:14px"></span><h2 style="margin:0">${esc(t.name)}</h2></div>
-                <p class="muted" style="margin-top:8px">${esc(t.blurb)}</p>
-                <div class="row small muted"><span>${t.lessons.length} lessons</span><span class="spacer"></span><span>${n}/${t.lessons.length} done</span></div>
-                <div class="progress" style="margin-top:6px"><div style="width:${(n / t.lessons.length) * 100}%"></div></div>
-              </div>`;
-            }).join('')}
-          </div>`;
-        $$('[data-track]').forEach(c => c.addEventListener('click', () => go('learn', { trackId: c.dataset.track })));
-        return;
-      }
+    // ===== Technologies catalogue =====
+    learn({ cat = 'all', q = '' } = {}) {
       view.innerHTML = `
-        <div class="page-head"><div><button class="btn ghost sm" id="back">← All tracks</button><h1 style="margin-top:8px">${esc(track.name)}</h1><p>${esc(track.blurb)}</p></div></div>
-        <div class="card lesson-list">
-          ${track.lessons.map((l, i) => `
-            <div class="lesson-row" data-lesson="${l.id}">
-              <div class="lesson-num ${Store.data.lessons[l.id] ? 'done' : ''}">${Store.data.lessons[l.id] ? '✓' : i + 1}</div>
-              <div class="spacer"><b>${esc(l.title)}</b></div>
-              <span class="muted small">${l.minutes} min</span>
-            </div>`).join('')}
+        <div class="page-head"><div><h1>Technologies</h1>
+          <p>${window.TRACKS.length} technologies used by companies today. Each has short lessons, a hands-on exercise or quiz per lesson, and its own mock interview.</p></div></div>
+        <div class="toolbar">
+          <div class="tabs">${[{ id: 'all', name: 'All' }, ...window.CATEGORIES].map(c => `<button class="tab ${c.id === cat ? 'on' : ''}" data-cat="${c.id}">${esc(c.name)}</button>`).join('')}</div>
+          <input class="input search" id="q" type="search" placeholder="Search technologies…" value="${esc(q)}" />
+        </div>
+        <div id="catalog"></div>`;
+      const paint = () => {
+        const query = $('#q').value.trim().toLowerCase();
+        const match = (t) => !query || (t.name + ' ' + t.blurb).toLowerCase().includes(query);
+        const cats = window.CATEGORIES.filter(c => cat === 'all' || c.id === cat);
+        const html = cats.map(c => {
+          const tracks = window.TRACKS.filter(t => t.category === c.id && match(t));
+          if (!tracks.length) return '';
+          return `<section class="cat-section"><div class="cat-head"><h2>${esc(c.name)}</h2><span class="muted">${esc(c.desc)}</span></div>
+            <div class="grid cols-3">${tracks.map(trackCard).join('')}</div></section>`;
+        }).join('');
+        $('#catalog').innerHTML = html || '<div class="empty">No technology matches your search.</div>';
+        $$('[data-track]').forEach(c => c.addEventListener('click', () => go('track', { trackId: c.dataset.track })));
+      };
+      paint();
+      $('#q').addEventListener('input', paint);
+      $$('[data-cat]').forEach(b => b.onclick = () => go('learn', { cat: b.dataset.cat, q: $('#q').value }));
+    },
+
+    track({ trackId }) {
+      const track = window.TRACKS.find(t => t.id === trackId);
+      if (!track) return go('learn');
+      const role = window.INTERVIEW_ROLES.find(r => r.id === track.roleId);
+      const cat = window.CATEGORIES.find(c => c.id === track.category);
+      const n = track.lessons.filter(l => Store.data.lessons[l.id]).length;
+      const practice = track.id === 'javascript' || track.id === 'python' || track.id === 'dsa' || track.id === 'typescript';
+      view.innerHTML = `
+        <button class="btn ghost sm" id="back">← Technologies</button>
+        <div class="track-head">
+          ${badge(track, 'lg')}
+          <div class="spacer"><div class="muted small">${esc(cat ? cat.name : '')}</div><h1 style="margin:2px 0 4px">${esc(track.name)}</h1><p class="muted" style="margin:0">${esc(track.blurb)}</p></div>
+        </div>
+        <div class="dash-grid">
+          <div class="card lesson-list">
+            <div class="row" style="padding:4px 4px 10px"><h3 class="spacer" style="margin:0">Lessons</h3><span class="muted small">${n}/${track.lessons.length} completed</span></div>
+            ${track.lessons.map((l, i) => `
+              <div class="lesson-row" data-lesson="${l.id}">
+                <div class="lesson-num ${Store.data.lessons[l.id] ? 'done' : ''}">${Store.data.lessons[l.id] ? '✓' : i + 1}</div>
+                <div class="spacer"><b>${esc(l.title)}</b><div class="muted small">${l.exercise ? `Code exercise · ${LANG_NAMES[track.lang]}` : 'Reading + quiz'}</div></div>
+                <span class="muted small">${l.minutes} min</span>
+              </div>`).join('')}
+          </div>
+          <div class="stack">
+            ${role ? `<div class="card">
+              <h3>Mock interview</h3>
+              <p class="muted">Practise answering ${esc(role.name)} interview questions and get a scored feedback report.</p>
+              <button class="btn primary" id="interview">Start ${esc(role.name)} interview</button>
+            </div>` : ''}
+            ${practice ? `<div class="card"><h3>Coding practice</h3><p class="muted">Solve interview problems with automatic test cases in JavaScript or Python.</p><button class="btn" data-go-practice>Open coding practice</button></div>` : ''}
+          </div>
         </div>`;
       $('#back').onclick = () => go('learn');
+      if ($('#interview')) $('#interview').onclick = () => go('interview', { roleId: role.id });
+      if ($('[data-go-practice]')) $('[data-go-practice]').onclick = () => go('practice');
       $$('[data-lesson]').forEach(r => r.addEventListener('click', () => go('lesson', { trackId: track.id, lessonId: r.dataset.lesson })));
     },
 
@@ -319,44 +384,109 @@
       const track = window.TRACKS.find(t => t.id === trackId);
       const idx = track.lessons.findIndex(l => l.id === lessonId);
       const l = track.lessons[idx];
-      const draftKey = 'lesson:' + l.id;
       const done = () => !!Store.data.lessons[l.id];
-      $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'learn'));
-      view.className = 'view full';
-      view.innerHTML = `
+      if (Store.data.lastTrack !== track.id) { Store.data.lastTrack = track.id; Store.save(); }
+      const complete = () => {
+        if (done()) return;
+        Store.data.lessons[l.id] = Date.now(); Store.touch(); Store.save();
+        $('#done-pill').innerHTML = '<span class="pill done">Completed</span>';
+        toast('Lesson complete');
+      };
+      const topbar = `
         <div class="topbar">
           <button class="btn ghost sm" id="back">← ${esc(track.name)}</button>
           <span class="title">${idx + 1}. ${esc(l.title)}</span>
           <span id="done-pill">${done() ? '<span class="pill done">Completed</span>' : ''}</span>
           <span class="spacer"></span>
-          <button class="btn sm" id="prev" ${idx === 0 ? 'disabled' : ''}>← Prev</button>
+          <button class="btn sm" id="prev" ${idx === 0 ? 'disabled' : ''}>← Previous</button>
           <button class="btn sm" id="next" ${idx === track.lessons.length - 1 ? 'disabled' : ''}>Next →</button>
-        </div>
+        </div>`;
+      const wireNav = () => {
+        $('#back').onclick = () => go('track', { trackId });
+        $('#prev').onclick = () => go('lesson', { trackId, lessonId: track.lessons[idx - 1].id });
+        $('#next').onclick = () => go('lesson', { trackId, lessonId: track.lessons[idx + 1].id });
+      };
+      const sampleDb = track.lang === 'sql' ? `<details class="schema"><summary>Sample database tables</summary><pre><code>departments(id, name)
+employees(id, name, dept_id, salary, hire_year, manager_id)
+orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
+
+      // --- Reading + quiz lesson (technologies that cannot run in a browser) ---
+      if (!l.exercise) {
+        view.className = 'view full';
+        view.innerHTML = `${topbar}
+          <div class="reader"><article class="lesson-body card">
+            <div class="muted small">${esc(track.name)} · Lesson ${idx + 1} of ${track.lessons.length}</div>
+            <h2 style="margin-top:4px">${esc(l.title)}</h2>
+            ${l.body}
+            <h3 style="margin-top:18px">Example</h3>
+            <pre><code>${esc(l.code)}</code></pre>
+            <div class="quiz" id="quiz"></div>
+          </article></div>`;
+        wireNav();
+        const paintQuiz = () => {
+          const answers = [];
+          $('#quiz').innerHTML = `<h3>Check your understanding</h3>
+            ${l.quiz.map((q, qi) => `<div class="quiz-q" data-q="${qi}"><p><b>${qi + 1}. ${esc(q.q)}</b></p>
+              ${shuffled(q.options.length, l.id + ':' + qi).map(oi => `<button class="quiz-opt" data-o="${oi}">${esc(q.options[oi])}</button>`).join('')}
+              <div class="quiz-exp"></div></div>`).join('')}
+            <div id="quiz-result"></div>`;
+          $$('.quiz-q').forEach(box => {
+            const q = l.quiz[+box.dataset.q];
+            $$('.quiz-opt', box).forEach(btn => btn.onclick = () => {
+              if (answers[+box.dataset.q] !== undefined) return;
+              const pick = +btn.dataset.o;
+              answers[+box.dataset.q] = pick === q.answer;
+              $$('.quiz-opt', box).forEach((b) => { b.disabled = true; if (+b.dataset.o === q.answer) b.classList.add('right'); });
+              if (pick !== q.answer) btn.classList.add('wrong');
+              $('.quiz-exp', box).innerHTML = `<span class="${pick === q.answer ? 'ok' : 'err'}">${pick === q.answer ? 'Correct.' : 'Not quite.'}</span> ${esc(q.explain)}`;
+              if (answers.filter(a => a !== undefined).length === l.quiz.length) {
+                const score = answers.filter(Boolean).length;
+                const pass = score >= Math.ceil(l.quiz.length * 2 / 3);
+                $('#quiz-result').innerHTML = `<div class="quiz-result ${pass ? 'pass' : ''}"><b>${score} / ${l.quiz.length} correct.</b> ${pass ? 'Lesson complete.' : 'Get at least ' + Math.ceil(l.quiz.length * 2 / 3) + ' right to complete the lesson.'}
+                  <span class="spacer"></span><button class="btn sm" id="retry">Retry quiz</button>
+                  ${pass && idx < track.lessons.length - 1 ? '<button class="btn sm primary" id="go-next">Next lesson →</button>' : ''}</div>`;
+                $('#retry').onclick = paintQuiz;
+                if ($('#go-next')) $('#go-next').onclick = () => $('#next').click();
+                if (pass) complete();
+              }
+            });
+          });
+        };
+        paintQuiz();
+        return;
+      }
+
+      // --- Hands-on lesson with a runnable exercise ---
+      const draftKey = 'lesson:' + l.id;
+      view.className = 'view full';
+      view.innerHTML = `${topbar}
         <div class="workspace">
           <div class="pane left lesson-body">
             <h2>${esc(l.title)}</h2>
             ${l.body}
+            ${sampleDb}
             <h3 style="margin-top:16px">Example</h3>
             <pre><code>${esc(l.code)}</code></pre>
             <button class="btn sm" id="load-example">Load example into editor</button>
             <div class="exercise">
-              <h3>🏋️ Exercise</h3>
+              <h3>Exercise</h3>
               <p>${l.exercise.task}</p>
               <div class="row"><button class="btn sm" id="load-starter">Reset to starter</button><button class="btn sm ghost" id="show-sol">Show solution</button></div>
             </div>
           </div>
           <div class="pane right">
             <div class="row">
-              <span class="pill">${track.lang === 'py' ? 'Python' : 'JavaScript'}</span>
+              <span class="pill">${LANG_NAMES[track.lang]}</span>
               <span class="muted small">Ctrl+Enter to run</span>
               <span class="spacer"></span>
               <button class="btn" id="run">▶ Run</button>
-              <button class="btn primary" id="check">✔ Check exercise</button>
+              <button class="btn primary" id="check">Check exercise</button>
             </div>
             <div id="editor" style="flex:1;display:flex;min-height:0"></div>
             <div class="output" id="out"><span class="hint">Output appears here.</span></div>
           </div>
         </div>`;
+      wireNav();
       const out = $('#out');
       const ed = mountEditor($('#editor'), {
         value: Store.data.drafts[draftKey] ?? l.exercise.starter,
@@ -374,21 +504,13 @@
         busy = false;
         Store.touch();
         if (!check) { renderRun(out, res); return; }
-        const pass = renderRun(out, res, { expected: l.exercise.expected });
-        if (pass && !done()) {
-          Store.data.lessons[l.id] = Date.now(); Store.save();
-          $('#done-pill').innerHTML = '<span class="pill done">Completed</span>';
-          toast('🎉 Lesson complete!');
-        }
+        if (renderRun(out, res, { expected: l.exercise.expected })) complete();
       }
       $('#run').onclick = () => run(false);
       $('#check').onclick = () => run(true);
       $('#load-example').onclick = () => ed.set(l.code);
       $('#load-starter').onclick = () => ed.set(l.exercise.starter);
-      $('#show-sol').onclick = () => { if (confirm('Show the solution? Try it yourself first — that is how it sticks!')) ed.set(l.exercise.solution); };
-      $('#back').onclick = () => go('learn', { trackId });
-      $('#prev').onclick = () => go('lesson', { trackId, lessonId: track.lessons[idx - 1].id });
-      $('#next').onclick = () => go('lesson', { trackId, lessonId: track.lessons[idx + 1].id });
+      $('#show-sol').onclick = () => { if (confirm('Show the solution? Try it yourself first — that is how it sticks.')) ed.set(l.exercise.solution); };
       if (track.lang === 'py') window.Runner.warmPython();
     },
 
@@ -397,7 +519,7 @@
       const list = window.PROBLEMS.filter(p => filter === 'All' || p.difficulty === filter);
       view.innerHTML = `
         <div class="page-head">
-          <div><h1>Practice</h1><p>Interview-style coding workouts. Solve them in JavaScript or Python — your code is checked against test cases.</p></div>
+          <div><h1>Coding practice</h1><p>Interview-style coding problems. Solve them in JavaScript or Python — your code is checked against test cases.</p></div>
           <div class="seg">${['All', 'Easy', 'Medium', 'Hard'].map(f => `<button class="${f === filter ? 'on' : ''}" data-f="${f}">${f}</button>`).join('')}</div>
         </div>
         <div class="card" style="padding:6px 18px">
@@ -521,21 +643,24 @@
     },
 
     // ===== Mock interview =====
-    interview() {
+    interview({ roleId: preset } = {}) {
       const prov = SETTINGS.provider;
-      let roleId = Store.data.lastRole || 'frontend';
+      let roleId = preset || Store.data.lastRole || 'frontend';
+      const selRole = window.INTERVIEW_ROLES.find(r => r.id === roleId) || window.INTERVIEW_ROLES[0];
+      roleId = selRole.id;
+      let cat = preset ? selRole.category : 'all';
       view.innerHTML = `
-        <div class="page-head"><div><h1>Mock Interview</h1><p>A realistic interview with an AI interviewer. Answer like you would out loud — you get a scored feedback report at the end.</p></div></div>
-        <div class="card" style="margin-bottom:14px">
-          <div class="row"><b>Interviewer:</b> <span>${esc(PROVIDER_NAMES[prov])}</span>
-          ${prov === 'offline' ? '<span class="muted small">— works offline. For a smarter, conversational interviewer connect a free AI in Settings.</span>' : ''}
-          <span class="spacer"></span><button class="btn sm" data-go="settings">Change</button></div>
+        <div class="page-head"><div><h1>Mock interviews</h1><p>A realistic interview with an AI interviewer. Answer as you would out loud — you get a scored feedback report at the end.</p></div></div>
+        <div class="card row" style="margin-bottom:18px"><span class="muted">Interviewer:</span> <b>${esc(PROVIDER_NAMES[prov])}</b>
+          ${prov === 'offline' ? '<span class="muted small">Works offline. Connect a free AI in settings for a conversational interviewer.</span>' : ''}
+          <span class="spacer"></span><button class="btn sm" id="change-ai">Change</button></div>
+        <h3>1. Choose what to be interviewed on</h3>
+        <div class="toolbar">
+          <div class="tabs" id="role-tabs"></div>
+          <input class="input search" id="rq" type="search" placeholder="Search roles and technologies…" />
         </div>
-        <h3>1. Choose a role</h3>
-        <div class="grid cols-4" id="roles">
-          ${window.INTERVIEW_ROLES.map(r => `<div class="card click role-card ${r.id === roleId ? 'selected' : ''}" data-role="${r.id}">
-            <div class="role-ico">${r.icon}</div><b>${esc(r.name)}</b><div class="muted small">${esc(r.desc)}</div></div>`).join('')}
-        </div>
+        <div class="role-grid" id="roles"></div>
+        <div class="selected-role" id="selected-role"></div>
         <div class="grid cols-3" style="margin-top:18px">
           <label class="field"><span>2. Experience level</span>
             <select class="input" id="level">${Object.entries(window.Interview.LEVELS).map(([k, v]) => `<option value="${k}" ${k === (Store.data.lastLevel || 'junior') ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
@@ -544,28 +669,37 @@
           <label class="field"><span>Focus (optional${prov === 'offline' ? ', AI providers only' : ''})</span>
             <input class="input" id="focus" placeholder="e.g. React hooks, system design" ${prov === 'offline' ? 'disabled' : ''}/></label>
         </div>
-        <button class="btn primary" id="start" style="margin-top:4px">🎤 Start interview</button>
+        <button class="btn primary" id="start" style="margin-top:4px">Start interview</button>
         <h3 style="margin-top:28px">Past interviews</h3>
         <div class="card" style="padding:6px 18px">
           ${Store.data.interviews.length ? Store.data.interviews.slice().reverse().map(i => `
             <div class="list-item">
-              <span style="font-size:20px">${i.role.icon}</span>
+              ${badge(i.role)}
               <div class="spacer"><b>${esc(i.role.name)}</b><div class="muted small">${esc(i.level)} · ${i.count} questions · ${esc(PROVIDER_NAMES[i.provider] || i.provider)} · ${timeAgo(i.startedAt)}</div></div>
               ${typeof i.report?.overall === 'number' ? `<b style="color:${scoreColor(i.report.overall)}">${i.report.overall}%</b>` : ''}
               <button class="btn sm" data-report="${i.id}">View report</button>
               <button class="btn sm ghost danger" data-del="${i.id}" title="Delete">✕</button>
             </div>`).join('') : '<div class="empty">Your interview reports will show up here.</div>'}
         </div>`;
-      $$('[data-role]').forEach(c => c.onclick = () => {
-        roleId = c.dataset.role;
-        $$('[data-role]').forEach(x => x.classList.toggle('selected', x === c));
-      });
+      const paintRoles = () => {
+        const q = $('#rq').value.trim().toLowerCase();
+        $('#role-tabs').innerHTML = [{ id: 'all', name: 'All' }, ...window.INTERVIEW_CATEGORIES].map(c => `<button class="tab ${c.id === cat ? 'on' : ''}" data-rcat="${c.id}">${esc(c.name)}</button>`).join('');
+        const list = window.INTERVIEW_ROLES.filter(r => (cat === 'all' || r.category === cat) && (!q || (r.name + ' ' + r.desc).toLowerCase().includes(q)));
+        $('#roles').innerHTML = list.map(r => `<button class="role-card ${r.id === roleId ? 'selected' : ''}" data-role="${r.id}">
+          ${badge(r)}<span class="spacer"><b>${esc(r.name)}</b><span class="muted small">${esc(r.desc)}</span></span></button>`).join('') || '<div class="empty">No match.</div>';
+        const r = window.INTERVIEW_ROLES.find(x => x.id === roleId);
+        $('#selected-role').innerHTML = `Selected: ${badge(r)} <b>${esc(r.name)}</b>`;
+        $$('[data-rcat]').forEach(b => b.onclick = () => { cat = b.dataset.rcat; paintRoles(); });
+        $$('[data-role]').forEach(c => c.onclick = () => { roleId = c.dataset.role; paintRoles(); });
+      };
+      paintRoles();
+      $('#rq').addEventListener('input', paintRoles);
       $$('[data-report]').forEach(b => b.onclick = () => go('report', { id: b.dataset.report }));
       $$('[data-del]').forEach(b => b.onclick = () => {
         if (!confirm('Delete this interview report?')) return;
         Store.data.interviews = Store.data.interviews.filter(i => i.id !== b.dataset.del); Store.save(); go('interview');
       });
-      $('[data-go]').onclick = () => go('settings');
+      $('#change-ai').onclick = () => go('settings');
       $('#start').onclick = () => {
         const level = $('#level').value;
         Store.data.lastRole = roleId; Store.data.lastLevel = level; Store.save();
@@ -579,7 +713,7 @@
       view.className = 'view full';
       view.innerHTML = `
         <div class="topbar">
-          <span style="font-size:20px">${session.role.icon}</span>
+          ${badge(session.role)}
           <span class="title">${esc(session.role.name)} interview</span>
           <span class="pill">${esc(window.Interview.LEVELS[session.level])}</span>
           <span class="pill" id="qcount">Question 1 / ${session.count}</span>
@@ -716,16 +850,16 @@
       const dur = s.finishedAt ? Math.round((s.finishedAt - s.startedAt) / 60000) : null;
       view.innerHTML = `
         <div class="page-head"><div><button class="btn ghost sm" id="back">← Mock interviews</button>
-          <h1 style="margin-top:8px">${s.role.icon} ${esc(s.role.name)} — feedback report</h1>
+          <h1 style="margin-top:8px">${esc(s.role.name)} — feedback report</h1>
           <p>${esc(window.Interview.LEVELS[s.level] || s.level)} · ${s.count} questions · ${esc(PROVIDER_NAMES[s.provider] || s.provider)} · ${new Date(s.startedAt).toLocaleString()}${dur !== null ? ` · ${dur} min` : ''}</p></div>
-          <button class="btn primary" id="again">🔁 Retake</button></div>
+          <button class="btn primary" id="again">Retake interview</button></div>
         <div class="card row" style="gap:24px;align-items:center;margin-bottom:14px">
           ${pct !== null ? `<div class="score-ring" style="--p:${pct};--c:${scoreColor(pct)}"><div>${pct}</div></div>` : ''}
           <div class="spacer">${md(r.summary || '')}${r.note ? `<p class="muted small">${esc(r.note)}</p>` : ''}</div>
         </div>
         ${(r.strengths?.length || r.improvements?.length) ? `<div class="grid cols-2" style="margin-bottom:14px">
-          <div class="card"><h3>✅ Strengths</h3><ul>${(r.strengths || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
-          <div class="card"><h3>🎯 To improve</h3><ul>${(r.improvements || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+          <div class="card"><h3>Strengths</h3><ul>${(r.strengths || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+          <div class="card"><h3>To improve</h3><ul>${(r.improvements || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
         </div>` : ''}
         ${r.perQuestion?.length ? `<div class="card"><h3>Question by question</h3>
           ${r.perQuestion.map((q, i) => `<div class="qa">
@@ -922,9 +1056,10 @@
   };
 
   function dashClicks(e) {
-    const t = e.target.closest('[data-go],[data-lesson],[data-problem],[data-report]');
+    const t = e.target.closest('[data-go],[data-lesson],[data-problem],[data-report],[data-area]');
     if (!t) return;
     if (t.dataset.go) go(t.dataset.go);
+    else if (t.dataset.area) go('learn', { cat: t.dataset.area });
     else if (t.dataset.lesson) { const [trackId, lessonId] = t.dataset.lesson.split(':'); go('lesson', { trackId, lessonId }); }
     else if (t.dataset.problem) go('problem', { id: t.dataset.problem });
     else if (t.dataset.report) go('report', { id: t.dataset.report });
