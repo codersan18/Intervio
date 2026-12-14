@@ -15,7 +15,11 @@ No sign-up, no install — it runs entirely in your browser, on computers and ph
 ## Features
 
 ### Technologies (26, grouped by area)
-Short lessons for the technologies companies hire for. Lessons in JavaScript, TypeScript, Python and SQL have a code editor and an automatically checked exercise; the others end with a quiz.
+Short lessons for the technologies companies hire for, each ending with a quiz (550+ questions in total).
+
+- **Full language courses**: JavaScript (14 lessons), Python (14), TypeScript (9), SQL (11), Java (12), C# & .NET (12) and Go (12), from basics to interview-level topics such as closures, the event loop, generics, memory, concurrency and testing.
+- **JavaScript, TypeScript, Python and SQL** lessons also have a code editor and an automatically checked exercise.
+- **Code challenges**: "What does this print?" and "find the bug" questions with real code, the way interviewers ask them.
 
 | Area | Technologies |
 |---|---|
@@ -26,7 +30,7 @@ Short lessons for the technologies companies hire for. Lessons in JavaScript, Ty
 | Cloud & DevOps | Git, Linux & Bash, Docker, Kubernetes, AWS & Azure, CI/CD |
 
 ### Coding practice
-16 interview-style coding problems (Easy → Hard) such as Two Sum, Valid Parentheses, Merge Intervals, Number of Islands and Coin Change. Solve them in **JavaScript or Python**; your code runs against test cases right inside the app. Get hints, ask the AI for a personalised hint, or reveal the solution.
+47 interview-style coding problems (Easy → Hard) such as Two Sum, 3Sum, Merge Intervals, Number of Islands, Course Schedule, Trapping Rain Water and Edit Distance. Solve them in **JavaScript or Python**; your code runs against test cases right inside the app. Get hints, ask the AI for a personalised hint, or reveal the solution.
 
 ### AI mock interviews
 Realistic interviews for 28 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
@@ -82,6 +86,8 @@ src/                    The website (deployed to GitHub Pages as-is)
   runner.js             Code execution manager (time limits)
   workers/              Sandboxed JavaScript, TypeScript, Python (Pyodide) and SQL (sql.js) runners
   data/                 Lessons, practice problems, interview question bank
+    tracks/             Technology tracks by area (frontend, backend, data, devops)
+    lang/               Full language courses: extra lessons and quizzes
 scripts/                Content validator, icon generator
 ```
 

@@ -11,7 +11,13 @@ window.CATEGORIES = [
 window.TRACKS = window.TRACKS || [];
 
 // Compact builders so content files stay readable.
-window.Q = (q, options, answer, explain) => ({ q, options, answer, explain });          // quiz question
+window.Q = (q, options, answer, explain, code) => ({ q, options, answer, explain, ...(code ? { code } : {}) }); // quiz question (code = optional snippet → "code challenge")
+window.EX = (task, starter, solution, expected) => ({ task, starter, solution, expected });                     // runnable exercise
+// Extra content attached by data/finalize.js, so courses can be extended from separate files.
+window.EXTRA_LESSONS = window.EXTRA_LESSONS || [];   // [trackId, [lessons], afterLessonId?]
+window.EXTRA_QUIZZES = window.EXTRA_QUIZZES || {};   // lessonId → [questions]
+window.addLessons = (trackId, lessons, after) => window.EXTRA_LESSONS.push([trackId, lessons, after]); // after = lesson id to insert behind (default: end)
+window.addQuiz = (lessonId, quiz) => { window.EXTRA_QUIZZES[lessonId] = (window.EXTRA_QUIZZES[lessonId] || []).concat(quiz); };
 window.IQ = (q, keywords, answer) => ({ q, keywords: keywords.split(';'), answer });     // interview question
 window.addTrack = (t) => {
   t.lessons.forEach(l => { l.minutes = l.minutes || 6; });

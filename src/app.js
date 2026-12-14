@@ -90,6 +90,7 @@
       interviews: [...byId.values()].sort((x, y) => x.startedAt - y.startedAt).slice(-100),
       days: [...new Set([...a.days, ...b.days])].sort().slice(-400),
       drafts: { ...a.drafts, ...b.drafts },
+      parts: { ...(a.parts || {}), ...(b.parts || {}) },
     };
   }
 
@@ -223,6 +224,14 @@
   // ---------------- Views ----------------
   const allLessons = () => window.TRACKS.flatMap(t => t.lessons.map(l => ({ ...l, track: t })));
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };
+  function lessonKind(l, track) {
+    const q = (l.quiz || []).length;
+    const challenges = (l.quiz || []).filter(x => x.code).length;
+    const parts = [];
+    if (l.exercise) parts.push(`Code exercise · ${LANG_NAMES[track.lang]}`);
+    if (q) parts.push(`${q}-question quiz` + (challenges ? ` (${challenges} with code)` : ''));
+    return parts.join(' + ');
+  }
   /** Indexes 0..n-1 in a stable pseudo-random order derived from `seed`, so quiz answers aren't always in the same spot. */
   function shuffled(n, seed) {
     let h = 2166136261;
@@ -277,7 +286,7 @@
           <div class="stack">
             <div class="card">
               <h3>Continue</h3>
-              ${next ? `<div class="list-item">${badge(next.track)}<div class="spacer"><b>${esc(next.title)}</b><div class="muted small">${esc(next.track.name)} · ${next.exercise ? 'Code exercise' : 'Quiz'} · ${next.minutes} min</div></div><button class="btn sm primary" data-lesson="${next.track.id}:${next.id}">Open lesson</button></div>`
+              ${next ? `<div class="list-item">${badge(next.track)}<div class="spacer"><b>${esc(next.title)}</b><div class="muted small">${esc(next.track.name)} · ${lessonKind(next, next.track)} · ${next.minutes} min</div></div><button class="btn sm primary" data-lesson="${next.track.id}:${next.id}">Open lesson</button></div>`
                 : '<div class="list-item muted">You have completed every lesson.</div>'}
               ${nextProblem ? `<div class="list-item">${badge({ icon: '</>', color: '#64748b' })}<div class="spacer"><b>${esc(nextProblem.title)}</b><div class="muted small">Coding problem · ${nextProblem.difficulty} · ${nextProblem.tags.join(', ')}</div></div><button class="btn sm" data-problem="${nextProblem.id}">Solve</button></div>`
                 : '<div class="list-item muted">You have solved every problem.</div>'}
@@ -361,7 +370,7 @@
             ${track.lessons.map((l, i) => `
               <div class="lesson-row" data-lesson="${l.id}">
                 <div class="lesson-num ${Store.data.lessons[l.id] ? 'done' : ''}">${Store.data.lessons[l.id] ? '✓' : i + 1}</div>
-                <div class="spacer"><b>${esc(l.title)}</b><div class="muted small">${l.exercise ? `Code exercise · ${LANG_NAMES[track.lang]}` : 'Reading + quiz'}</div></div>
+                <div class="spacer"><b>${esc(l.title)}</b><div class="muted small">${lessonKind(l, track)}</div></div>
                 <span class="muted small">${l.minutes} min</span>
               </div>`).join('')}
           </div>
@@ -386,11 +395,55 @@
       const l = track.lessons[idx];
       const done = () => !!Store.data.lessons[l.id];
       if (Store.data.lastTrack !== track.id) { Store.data.lastTrack = track.id; Store.save(); }
-      const complete = () => {
+      // A lesson can have a coding exercise, a quiz, or both; it is complete when every part is done.
+      const partsNeeded = [l.exercise && 'ex', l.quiz && l.quiz.length && 'quiz'].filter(Boolean);
+      const complete = (part) => {
         if (done()) return;
-        Store.data.lessons[l.id] = Date.now(); Store.touch(); Store.save();
-        $('#done-pill').innerHTML = '<span class="pill done">Completed</span>';
-        toast('Lesson complete');
+        Store.data.parts = Store.data.parts || {};
+        Store.data.parts[l.id + ':' + part] = Store.data.parts[l.id + ':' + part] || Date.now();
+        if (partsNeeded.every(p => Store.data.parts[l.id + ':' + p])) {
+          Store.data.lessons[l.id] = Date.now();
+          $('#done-pill').innerHTML = '<span class="pill done">Completed</span>';
+          toast('Lesson complete');
+        } else {
+          toast(part === 'ex' ? 'Exercise done — finish the quiz to complete the lesson' : 'Quiz passed — finish the exercise to complete the lesson', 3500);
+        }
+        Store.touch(); Store.save();
+      };
+      const partDone = (p) => done() || !!(Store.data.parts && Store.data.parts[l.id + ':' + p]);
+      const mountQuiz = (host) => {
+        const paintQuiz = () => {
+          const answers = [];
+          const need = Math.ceil(l.quiz.length * 2 / 3);
+          host.innerHTML = `<h3>Check your understanding <span class="muted small">(${l.quiz.length} questions${partDone('quiz') ? ' · passed' : ''})</span></h3>
+            ${l.quiz.map((q, qi) => `<div class="quiz-q" data-q="${qi}"><p><b>${qi + 1}. ${esc(q.q)}</b></p>
+              ${q.code ? `<pre><code>${esc(q.code)}</code></pre>` : ''}
+              ${shuffled(q.options.length, l.id + ':' + qi).map(oi => `<button class="quiz-opt" data-o="${oi}">${esc(q.options[oi])}</button>`).join('')}
+              <div class="quiz-exp"></div></div>`).join('')}
+            <div class="quiz-result-host"></div>`;
+          $$('.quiz-q', host).forEach(box => {
+            const q = l.quiz[+box.dataset.q];
+            $$('.quiz-opt', box).forEach(btn => btn.onclick = () => {
+              if (answers[+box.dataset.q] !== undefined) return;
+              const pick = +btn.dataset.o;
+              answers[+box.dataset.q] = pick === q.answer;
+              $$('.quiz-opt', box).forEach((b) => { b.disabled = true; if (+b.dataset.o === q.answer) b.classList.add('right'); });
+              if (pick !== q.answer) btn.classList.add('wrong');
+              $('.quiz-exp', box).innerHTML = `<span class="${pick === q.answer ? 'ok' : 'err'}">${pick === q.answer ? 'Correct.' : 'Not quite.'}</span> ${esc(q.explain)}`;
+              if (answers.filter(a => a !== undefined).length === l.quiz.length) {
+                const score = answers.filter(Boolean).length;
+                const pass = score >= need;
+                $('.quiz-result-host', host).innerHTML = `<div class="quiz-result ${pass ? 'pass' : ''}"><b>${score} / ${l.quiz.length} correct.</b> ${pass ? 'Quiz passed.' : `Get at least ${need} right to pass.`}
+                  <span class="spacer"></span><button class="btn sm" data-retry>Retry quiz</button>
+                  ${pass && idx < track.lessons.length - 1 ? '<button class="btn sm primary" data-next>Next lesson →</button>' : ''}</div>`;
+                $('[data-retry]', host).onclick = paintQuiz;
+                if ($('[data-next]', host)) $('[data-next]', host).onclick = () => $('#next').click();
+                if (pass) complete('quiz');
+              }
+            });
+          });
+        };
+        paintQuiz();
       };
       const topbar = `
         <div class="topbar">
@@ -423,36 +476,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
             <div class="quiz" id="quiz"></div>
           </article></div>`;
         wireNav();
-        const paintQuiz = () => {
-          const answers = [];
-          $('#quiz').innerHTML = `<h3>Check your understanding</h3>
-            ${l.quiz.map((q, qi) => `<div class="quiz-q" data-q="${qi}"><p><b>${qi + 1}. ${esc(q.q)}</b></p>
-              ${shuffled(q.options.length, l.id + ':' + qi).map(oi => `<button class="quiz-opt" data-o="${oi}">${esc(q.options[oi])}</button>`).join('')}
-              <div class="quiz-exp"></div></div>`).join('')}
-            <div id="quiz-result"></div>`;
-          $$('.quiz-q').forEach(box => {
-            const q = l.quiz[+box.dataset.q];
-            $$('.quiz-opt', box).forEach(btn => btn.onclick = () => {
-              if (answers[+box.dataset.q] !== undefined) return;
-              const pick = +btn.dataset.o;
-              answers[+box.dataset.q] = pick === q.answer;
-              $$('.quiz-opt', box).forEach((b) => { b.disabled = true; if (+b.dataset.o === q.answer) b.classList.add('right'); });
-              if (pick !== q.answer) btn.classList.add('wrong');
-              $('.quiz-exp', box).innerHTML = `<span class="${pick === q.answer ? 'ok' : 'err'}">${pick === q.answer ? 'Correct.' : 'Not quite.'}</span> ${esc(q.explain)}`;
-              if (answers.filter(a => a !== undefined).length === l.quiz.length) {
-                const score = answers.filter(Boolean).length;
-                const pass = score >= Math.ceil(l.quiz.length * 2 / 3);
-                $('#quiz-result').innerHTML = `<div class="quiz-result ${pass ? 'pass' : ''}"><b>${score} / ${l.quiz.length} correct.</b> ${pass ? 'Lesson complete.' : 'Get at least ' + Math.ceil(l.quiz.length * 2 / 3) + ' right to complete the lesson.'}
-                  <span class="spacer"></span><button class="btn sm" id="retry">Retry quiz</button>
-                  ${pass && idx < track.lessons.length - 1 ? '<button class="btn sm primary" id="go-next">Next lesson →</button>' : ''}</div>`;
-                $('#retry').onclick = paintQuiz;
-                if ($('#go-next')) $('#go-next').onclick = () => $('#next').click();
-                if (pass) complete();
-              }
-            });
-          });
-        };
-        paintQuiz();
+        mountQuiz($('#quiz'));
         return;
       }
 
@@ -473,6 +497,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
               <p>${l.exercise.task}</p>
               <div class="row"><button class="btn sm" id="load-starter">Reset to starter</button><button class="btn sm ghost" id="show-sol">Show solution</button></div>
             </div>
+            ${l.quiz && l.quiz.length ? '<div class="quiz" id="quiz"></div>' : ''}
           </div>
           <div class="pane right">
             <div class="row">
@@ -504,8 +529,9 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
         busy = false;
         Store.touch();
         if (!check) { renderRun(out, res); return; }
-        if (renderRun(out, res, { expected: l.exercise.expected })) complete();
+        if (renderRun(out, res, { expected: l.exercise.expected })) complete('ex');
       }
+      if ($('#quiz')) mountQuiz($('#quiz'));
       $('#run').onclick = () => run(false);
       $('#check').onclick = () => run(true);
       $('#load-example').onclick = () => ed.set(l.code);

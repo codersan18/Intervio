@@ -6,6 +6,26 @@
     python: { category: 'fundamentals', icon: 'Py', roleId: 'python' },
     dsa: { category: 'fundamentals', icon: 'DSA', roleId: 'dsa', color: '#22c55e' },
   };
+  for (const [trackId, lessons, after] of window.EXTRA_LESSONS) {
+    const t = window.TRACKS.find(x => x.id === trackId);
+    if (!t) throw new Error('addLessons: unknown track ' + trackId);
+    const at = after ? t.lessons.findIndex(l => l.id === after) : -1;
+    if (after && at < 0) throw new Error('addLessons: unknown lesson ' + after);
+    t.lessons.splice(after ? at + 1 : t.lessons.length, 0, ...lessons);
+    // A lesson may also name its own position with `after: '<lesson id>'`.
+    for (const l of lessons.filter(x => x.after)) {
+      t.lessons.splice(t.lessons.indexOf(l), 1);
+      const i = t.lessons.findIndex(x => x.id === l.after);
+      if (i < 0) throw new Error('lesson ' + l.id + ': unknown after ' + l.after);
+      t.lessons.splice(i + 1, 0, l);
+    }
+  }
+  const allLessons = window.TRACKS.flatMap(t => t.lessons);
+  for (const [lessonId, quiz] of Object.entries(window.EXTRA_QUIZZES)) {
+    const l = allLessons.find(x => x.id === lessonId);
+    if (!l) throw new Error('addQuiz: unknown lesson ' + lessonId);
+    l.quiz = (l.quiz || []).concat(quiz);
+  }
   for (const t of window.TRACKS) {
     if (legacy[t.id]) Object.assign(t, legacy[t.id]);
     t.lessons.forEach(l => { l.minutes = l.minutes || 6; });

@@ -73,6 +73,65 @@ function findPython() {
 }
 const python = findPython();
 
+// ---- Code challenges: run every "What does this print?" snippet and compare with the marked answer ----
+const ws = (x) => String(x ?? '').replace(/\r/g, '').replace(/\s+/g, ' ').trim();
+const printChallenges = (track) => track.lessons.flatMap(l => (l.quiz || [])
+  .filter(q => q.code && /^What does this print\?/.test(q.q)).map(q => ({ l, q })));
+
+function hasJava() {
+  const a = spawnSync('java', ['-version'], { encoding: 'utf8' });
+  const b = spawnSync('javac', ['-version'], { encoding: 'utf8' });
+  return a.status === 0 && b.status === 0;
+}
+/** Splits a Java snippet into top-level declarations (classes, records, static methods) and main-body statements. */
+function splitJava(code) {
+  const decls = [], body = [];
+  const lines = code.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^(static |record |class |enum |interface |final class |abstract class )/.test(line)) {
+      let depth = 0, block = [];
+      for (; i < lines.length; i++) {
+        block.push(lines[i]);
+        depth += (lines[i].match(/\{/g) || []).length - (lines[i].match(/\}/g) || []).length;
+        if (depth <= 0 && /[;}]\s*$/.test(lines[i])) break;
+      }
+      const text = block.join('\n');
+      decls.push(/^(class|final class|abstract class|enum|interface) /.test(text) ? 'static ' + text : text);
+    } else body.push(line);
+  }
+  return { decls: decls.join('\n'), body: body.join('\n') };
+}
+function runJavaChallenges(items) {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'intervio-java-'));
+  const classes = items.map((it, i) => {
+    const { decls, body } = splitJava(it.q.code);
+    return `static class C${i} {\n${decls}\nstatic void run() throws Exception {\n${body}\n}\n}`;
+  }).join('\n');
+  const runs = items.map((_, i) => `    try { C${i}.run(); } catch (Throwable t) { System.out.print("THREW " + t.getClass().getSimpleName()); }\n    out.add(buf.toString()); buf.reset();`).join('\n');
+  const src = `import java.util.*;\nimport java.util.function.*;\nimport java.util.stream.*;\nimport java.io.*;\n
+public class Challenges {
+${classes}
+public static void main(String[] args) throws Exception {
+    PrintStream real = System.out;
+    ByteArrayOutputStream buf = new ByteArrayOutputStream();
+    System.setOut(new PrintStream(buf, true));
+    List<String> out = new ArrayList<>();
+${runs}
+    System.setOut(real);
+    for (String o : out) { System.out.print(o.replace("\\n", "\\\\n")); System.out.print("\\u0000"); }
+}
+}`;
+  const file = path.join(dir, 'Challenges.java');
+  fs.writeFileSync(file, src);
+  const c = spawnSync('javac', ['-nowarn', '-d', dir, file], { encoding: 'utf8' });
+  if (c.status !== 0) { fs.rmSync(dir, { recursive: true, force: true }); return { error: c.stderr }; }
+  const r = spawnSync('java', ['-cp', dir, 'Challenges'], { encoding: 'utf8', timeout: 60000 });
+  fs.rmSync(dir, { recursive: true, force: true });
+  if (r.status !== 0) return { error: r.stderr };
+  return { outputs: r.stdout.split('\u0000').slice(0, items.length).map(o => o.replace(/\\n/g, '\n')) };
+}
+
 function runPy(code) {
   const r = spawnSync(python, ['-I', '-c', code], { encoding: 'utf8', timeout: 20000 });
   return { out: r.stdout, err: r.stderr, status: r.status };
@@ -102,13 +161,14 @@ function runPy(code) {
     for (const l of track.lessons) {
       for (const field of ['id', 'title', 'body', 'code']) if (!l[field]) fail(`${l.id}: missing ${field}`);
       checks++;
+      if (!l.exercise && (!Array.isArray(l.quiz) || l.quiz.length < 3)) fail(`${l.id}: needs an exercise or at least 3 quiz questions`);
+      for (const q of l.quiz || []) {
+        if (!q.q || !q.explain || !Array.isArray(q.options) || q.options.length < 2) fail(`${l.id}: incomplete quiz question ${q.q}`);
+        else if (!(Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length)) fail(`${l.id}: quiz answer index out of range for "${q.q}"`);
+        else if (new Set(q.options).size !== q.options.length) fail(`${l.id}: duplicate options in "${q.q}"`);
+        if (q.code !== undefined && (typeof q.code !== 'string' || !q.code.trim())) fail(`${l.id}: empty code in "${q.q}"`);
+      }
       if (!l.exercise) {
-        if (!Array.isArray(l.quiz) || l.quiz.length < 3) fail(`${l.id}: needs an exercise or at least 3 quiz questions`);
-        for (const q of l.quiz || []) {
-          if (!q.q || !q.explain || !Array.isArray(q.options) || q.options.length < 2) fail(`${l.id}: incomplete quiz question ${q.q}`);
-          else if (!(q.answer >= 0 && q.answer < q.options.length)) fail(`${l.id}: quiz answer index out of range for "${q.q}"`);
-          else if (new Set(q.options).size !== q.options.length) fail(`${l.id}: duplicate options in "${q.q}"`);
-        }
         console.log(`  ✓ ${track.id}/${l.id} (quiz)`);
         continue;
       }
@@ -145,6 +205,34 @@ function runPy(code) {
       }
       console.log(`  ✓ ${track.id}/${l.id}`);
     }
+  }
+
+  console.log('Code challenges');
+  for (const track of win.TRACKS) {
+    const items = printChallenges(track);
+    if (!items.length) continue;
+    let checked = 0;
+    if (track.id === 'javascript' || track.id === 'typescript') {
+      for (const { l, q } of items) {
+        const res = await runJsWorker({ mode: 'run', code: q.code });
+        checks++; checked++;
+        if (!res.ok || ws(res.output) !== ws(q.options[q.answer])) fail(`${l.id}: challenge prints ${JSON.stringify(res.output || res.error)}, marked answer is ${JSON.stringify(q.options[q.answer])}`);
+      }
+    } else if (track.id === 'python' && python) {
+      for (const { l, q } of items) {
+        const res = runPy(q.code);
+        checks++; checked++;
+        if (res.status !== 0 || ws(res.out) !== ws(q.options[q.answer])) fail(`${l.id}: challenge prints ${JSON.stringify(res.out || res.err)}, marked answer is ${JSON.stringify(q.options[q.answer])}`);
+      }
+    } else if (track.id === 'java' && hasJava()) {
+      const res = runJavaChallenges(items);
+      if (res.error) fail(`java challenges do not compile/run:\n${res.error}`);
+      else items.forEach(({ l, q }, i) => {
+        checks++; checked++;
+        if (ws(res.outputs[i]) !== ws(q.options[q.answer])) fail(`${l.id}: challenge prints ${JSON.stringify(res.outputs[i])}, marked answer is ${JSON.stringify(q.options[q.answer])}\n${q.code}`);
+      });
+    }
+    console.log(checked ? `  ✓ ${track.id}: ${checked} "what does this print" challenges verified` : `  - ${track.id}: ${items.length} challenges (no runtime here to verify)`);
   }
 
   console.log('Problems');
