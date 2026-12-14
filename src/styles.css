@@ -237,3 +237,6 @@ details summary { cursor: pointer; color: var(--accent-2); font-weight: 600; mar
   .row { flex-wrap: wrap; }
   .hero h1 { font-size: 20px; }
 }
+
+.sync-synced { color: var(--good); }
+.sync-error { color: var(--warn); }

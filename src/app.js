@@ -52,12 +52,15 @@
 
   // ---------------- Progress store ----------------
   const KEY = 'intervio:progress:v1';
+  const OWNER_KEY = 'intervio:owner'; // id of the account whose progress is in this browser ('' = guest)
+  const emptyData = () => ({ lessons: {}, solved: {}, interviews: [], days: [], drafts: {} });
   const Store = {
     data: (() => {
-      try { return { lessons: {}, solved: {}, interviews: [], days: [], drafts: {}, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
-      catch (_) { return { lessons: {}, solved: {}, interviews: [], days: [], drafts: {} }; }
+      try { return { ...emptyData(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
+      catch (_) { return emptyData(); }
     })(),
-    save() { localStorage.setItem(KEY, JSON.stringify(this.data)); },
+    saveLocal() { localStorage.setItem(KEY, JSON.stringify(this.data)); },
+    save() { this.saveLocal(); window.Cloud.queueSave(this.data); },
     touch() {
       const d = today();
       if (!this.data.days.includes(d)) { this.data.days.push(d); this.data.days = this.data.days.slice(-400); this.save(); }
@@ -72,6 +75,57 @@
     },
   };
 
+  /** Combine two progress snapshots without losing anything: union of lessons, solved, interviews and days. */
+  function mergeProgress(a, b) {
+    a = { ...emptyData(), ...(a || {}) };
+    b = { ...emptyData(), ...(b || {}) };
+    const lessons = { ...b.lessons };
+    for (const [k, v] of Object.entries(a.lessons)) lessons[k] = lessons[k] ? Math.min(lessons[k], v) : v;
+    const byId = new Map();
+    for (const i of [...b.interviews, ...a.interviews]) if (i && !byId.has(i.id)) byId.set(i.id, i);
+    return {
+      ...a, ...b,
+      lessons,
+      solved: { ...a.solved, ...b.solved },
+      interviews: [...byId.values()].sort((x, y) => x.startedAt - y.startedAt).slice(-100),
+      days: [...new Set([...a.days, ...b.days])].sort().slice(-400),
+      drafts: { ...a.drafts, ...b.drafts },
+    };
+  }
+
+  /** After sign-in (or on page load with a session): pull cloud progress, merge local guest progress in, push back. */
+  async function syncAccount(user) {
+    const owner = localStorage.getItem(OWNER_KEY) || '';
+    // Progress left in this browser by a *different* account must not leak into this one.
+    const local = owner && owner !== user.id ? emptyData() : Store.data;
+    const remote = await window.Cloud.load();
+    Store.data = mergeProgress(local, remote);
+    Store.saveLocal();
+    localStorage.setItem(OWNER_KEY, user.id);
+    await window.Cloud.saveNow(Store.data);
+  }
+
+  async function signOut() {
+    await window.Cloud.signOut();
+    // The progress is safe in the cloud; remove it from this browser (it may be a shared computer).
+    Store.data = emptyData();
+    Store.saveLocal();
+    localStorage.removeItem(OWNER_KEY);
+    toast('Signed out');
+    go('dashboard');
+  }
+
+  const SYNC_TEXT = { synced: '✔ Progress saved to your account', saving: '⟳ Saving…', error: '⚠ Not synced — will retry', 'signed-out': 'Progress saved in this browser only' };
+  function refreshAccountUi() {
+    const u = window.Cloud.user;
+    $('#account-label').textContent = u ? u.name : 'Sign in';
+    $('#sync-status').textContent = SYNC_TEXT[window.Cloud.status] || '';
+    $('#sync-status').className = 'ai-status sync-' + window.Cloud.status;
+  }
+  window.Cloud.onChange(refreshAccountUi);
+  // Retry a failed save when the connection comes back.
+  window.addEventListener('online', () => { if (window.Cloud.user && window.Cloud.status === 'error') window.Cloud.queueSave(Store.data); });
+
   let SETTINGS = null;
   const PROVIDER_NAMES = { offline: 'Built-in (offline)', ollama: 'Ollama (local)', gemini: 'Google Gemini', openai: 'OpenAI-compatible' };
   function refreshAiStatus() {
@@ -83,7 +137,9 @@
   // ---------------- Router ----------------
   const view = $('#view');
   let cleanup = null;
+  let current = { name: 'dashboard', params: {} };
   function go(name, params = {}) {
+    current = { name, params };
     if (cleanup) { try { cleanup(); } catch (_) { /* ignore */ } cleanup = null; }
     window.speechSynthesis && window.speechSynthesis.cancel();
     $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
@@ -186,6 +242,11 @@
             <button class="btn" data-go="learn">📚 Continue learning</button>
           </div>
         </div>
+        ${window.Cloud.user ? '' : `<div class="card row" style="margin-bottom:18px;border-color:rgba(124,108,255,.45)">
+          <span style="font-size:22px">💾</span>
+          <div class="spacer"><b>Save your progress</b><div class="muted small">Right now your progress lives only in this browser. Create a free account to keep it safe and use it on any device.</div></div>
+          <button class="btn primary" data-go="account">Create free account</button>
+        </div>`}
         <div class="grid cols-4" style="margin-bottom:18px">
           <div class="card stat"><div class="num">${doneLessons}<span class="muted small"> / ${lessons.length}</span></div><div class="lbl">Lessons completed</div></div>
           <div class="card stat"><div class="num">${solved}<span class="muted small"> / ${window.PROBLEMS.length}</span></div><div class="lbl">Problems solved</div></div>
@@ -702,7 +763,7 @@
           <div class="row"><button class="btn primary" id="save">Save settings</button><button class="btn" id="test">Test connection</button><span id="test-out" class="muted"></span></div>
           <div class="card">
             <h3>Your data</h3>
-            <p class="muted">Progress and API keys are stored only in this browser (local storage) and keys are sent only to the provider you pick. Use a private device for API keys.</p>
+            <p class="muted">${window.Cloud.user ? 'Your progress is saved to your Intervio account and synced across devices.' : 'Your progress is stored only in this browser. <a href="#" data-go-account>Sign in</a> to save it to an account.'} AI API keys never leave this browser except to go to the provider you pick — they are not saved to your account.</p>
             <div class="row"><button class="btn sm" id="export">Export progress</button><button class="btn sm danger" id="reset-all">Reset all progress</button></div>
           </div>
         </div>`;
@@ -785,12 +846,79 @@
         a.href = URL.createObjectURL(blob); a.download = `intervio-progress-${today()}.json`; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       };
+      if ($('[data-go-account]')) $('[data-go-account]').onclick = (e) => { e.preventDefault(); go('account'); };
       $('#reset-all').onclick = () => {
-        if (!confirm('Delete all lessons, solved problems, drafts and interview reports? This cannot be undone.')) return;
+        if (!confirm(`Delete all lessons, solved problems, drafts and interview reports${window.Cloud.user ? ' from your account on every device' : ''}? This cannot be undone.`)) return;
         Store.data = { lessons: {}, solved: {}, interviews: [], days: [], drafts: {} }; Store.save();
         toast('Progress reset');
       };
     },
+  };
+
+  // ===== Account =====
+  VIEWS.account = ({ mode = 'signin' } = {}) => {
+    const u = window.Cloud.user;
+    if (u) {
+      const d = Store.data;
+      view.innerHTML = `
+        <div class="page-head"><div><h1>Your account</h1><p>Your progress is saved to your account and follows you to any device.</p></div></div>
+        <div class="card" style="max-width:560px">
+          <div class="row" style="gap:14px">
+            <div class="logo" style="width:48px;height:48px;font-size:22px">${esc(u.name.slice(0, 1).toUpperCase())}</div>
+            <div class="spacer"><b style="font-size:16px">${esc(u.name)}</b><div class="muted">${esc(u.email)}</div></div>
+          </div>
+          <div class="list-item" style="margin-top:12px"><span class="spacer muted">Lessons completed</span><b>${Object.keys(d.lessons).length}</b></div>
+          <div class="list-item"><span class="spacer muted">Problems solved</span><b>${Object.keys(d.solved).length}</b></div>
+          <div class="list-item"><span class="spacer muted">Mock interviews</span><b>${d.interviews.length}</b></div>
+          <div class="list-item"><span class="spacer muted">Sync</span><span id="acct-sync">${esc(SYNC_TEXT[window.Cloud.status])}</span></div>
+          <div class="row" style="margin-top:14px"><button class="btn" id="sync-now">⟳ Sync now</button><span class="spacer"></span><button class="btn danger" id="signout">Sign out</button></div>
+        </div>`;
+      $('#sync-now').onclick = async () => {
+        $('#sync-now').disabled = true;
+        try { await syncAccount(u); toast('✔ Synced'); go('account'); }
+        catch (err) { toast('⚠ ' + err.message, 5000); $('#sync-now').disabled = false; }
+      };
+      $('#signout').onclick = () => { if (confirm('Sign out? Your progress stays saved in your account.')) signOut(); };
+      return;
+    }
+    const isUp = mode === 'signup';
+    view.innerHTML = `
+      <div class="page-head"><div><h1>${isUp ? 'Create your free account' : 'Welcome back'}</h1>
+        <p>${isUp ? 'Save your lessons, solved problems and interview reports, and pick up on any device.' : 'Sign in to load your saved progress.'}</p></div></div>
+      <div class="card" style="max-width:440px">
+        <div class="seg" style="margin-bottom:16px"><button class="${isUp ? '' : 'on'}" data-mode="signin">Sign in</button><button class="${isUp ? 'on' : ''}" data-mode="signup">Create account</button></div>
+        <form id="auth-form" autocomplete="on">
+          ${isUp ? '<label class="field"><span>Name</span><input class="input" id="f-name" autocomplete="name" required maxlength="60"/></label>' : ''}
+          <label class="field"><span>Email</span><input class="input" id="f-email" type="email" autocomplete="email" required/></label>
+          <label class="field"><span>Password${isUp ? ' (at least 8 characters)' : ''}</span><input class="input" id="f-pass" type="password" autocomplete="${isUp ? 'new-password' : 'current-password'}" required minlength="8"/></label>
+          <div id="auth-err" class="small" style="color:var(--bad);min-height:18px;margin-bottom:8px"></div>
+          <button class="btn primary" id="auth-submit" style="width:100%;justify-content:center">${isUp ? 'Create account' : 'Sign in'}</button>
+        </form>
+        <p class="muted small" style="margin-top:12px">${Object.keys(Store.data.lessons).length + Object.keys(Store.data.solved).length + Store.data.interviews.length > 0
+          ? 'The progress you already have in this browser will be added to your account.' : 'Free forever. We only store your progress — never your AI API keys.'}</p>
+      </div>`;
+    $$('[data-mode]').forEach(b => b.onclick = () => go('account', { mode: b.dataset.mode }));
+    $('#auth-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const email = $('#f-email').value.trim();
+      const pass = $('#f-pass').value;
+      const err = $('#auth-err');
+      err.textContent = '';
+      if (pass.length < 8) { err.textContent = 'Password must be at least 8 characters.'; return; }
+      $('#auth-submit').disabled = true;
+      $('#auth-submit').textContent = isUp ? 'Creating account…' : 'Signing in…';
+      try {
+        const user = isUp ? await window.Cloud.signUp($('#f-name').value.trim() || email.split('@')[0], email, pass)
+          : await window.Cloud.signIn(email, pass);
+        try { await syncAccount(user); } catch (syncErr) { toast('Signed in, but sync failed: ' + syncErr.message, 6000); }
+        toast(isUp ? `🎉 Welcome, ${user.name}! Your progress is now saved.` : `👋 Welcome back, ${user.name}!`, 3500);
+        go('dashboard');
+      } catch (ex) {
+        err.textContent = ex.message;
+        $('#auth-submit').disabled = false;
+        $('#auth-submit').textContent = isUp ? 'Create account' : 'Sign in';
+      }
+    };
   };
 
   function dashClicks(e) {
@@ -807,7 +935,14 @@
     SETTINGS = await window.intervio.getSettings();
     refreshAiStatus();
     $('#version').textContent = 'v' + await window.intervio.version();
+    refreshAccountUi();
     Store.touch();
     go('dashboard');
+    // Restore the signed-in session (if any) and pull cloud progress, then refresh the view.
+    const user = await window.Cloud.restore();
+    if (user) {
+      try { await syncAccount(user); } catch (err) { console.warn('Sync failed', err); }
+      if (current.name === 'dashboard' || current.name === 'account') go(current.name, current.params);
+    }
   })();
 })();
