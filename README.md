@@ -1,0 +1,100 @@
+<p align="center"><img src="build/icon.png" width="96" alt="Intervio logo"></p>
+
+<h1 align="center">Intervio</h1>
+<p align="center"><b>Free, open-source desktop app for interview preparation.</b><br>
+Learn coding languages · work out on coding problems · take AI mock interviews.</p>
+
+<p align="center">
+  <a href="https://github.com/codersan18/Intervio/releases/latest"><b>⬇ Download for Windows, macOS & Linux</b></a>
+</p>
+
+---
+
+## Features
+
+### 📚 Learn
+Short, interactive lessons with a code editor built in. Every lesson has a runnable example and an exercise that is checked automatically.
+- **JavaScript** — variables, loops, functions, arrays, objects, strings, closures, classes, async/await
+- **Python** — types, loops, functions, lists, dicts & sets, strings, OOP, exceptions
+- **Data Structures & Algorithms** — Big-O, hash maps, two pointers, sliding window, stacks, binary search, recursion
+
+### 💪 Practice (workouts)
+16 interview-style coding problems (Easy → Hard) such as Two Sum, Valid Parentheses, Merge Intervals, Number of Islands and Coin Change. Solve them in **JavaScript or Python**; your code runs against test cases right inside the app. Get hints, ask the AI for a personalised hint, or reveal the solution.
+
+### 🎤 AI mock interviews
+Realistic interviews for **Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR** roles at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
+
+### 📈 Progress tracking
+Dashboard with completed lessons, solved problems, interview scores and a daily streak. Everything is stored locally on your computer.
+
+## 100% free
+
+Intervio is MIT-licensed and costs nothing. For the AI interviewer you can choose any of these **free** options in **Settings**:
+
+| Option | Cost | Setup |
+|---|---|---|
+| **Built-in interviewer** | Free, offline | None — works out of the box |
+| **[Ollama](https://ollama.com/download)** (local AI) | Free, private, offline | Install Ollama, run `ollama pull llama3.2`, click *Detect models* |
+| **Google Gemini** | Free tier | Free key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
+| **Groq / OpenRouter** (OpenAI-compatible) | Free tiers / free models | Free key from [console.groq.com/keys](https://console.groq.com/keys) or [openrouter.ai/keys](https://openrouter.ai/keys) |
+
+API keys are encrypted with your operating system's keychain and are only sent to the provider you choose.
+
+> Python runs in the app with [Pyodide](https://pyodide.org). The first time you run Python it downloads the runtime (~10 MB), so you need internet once.
+
+## Install
+
+Download the latest installer from the [Releases page](https://github.com/codersan18/Intervio/releases/latest):
+
+- **Windows**: `Intervio-Setup-x.y.z.exe` (installer) or `Intervio-Portable-x.y.z.exe` (no install). Windows SmartScreen may warn because the app is not code-signed — click *More info → Run anyway*.
+- **macOS**: `.dmg` (`-arm64` for Apple Silicon). The app is not notarized: right-click the app → *Open* the first time.
+- **Linux**: `.AppImage` (make it executable and run) or `.deb`.
+
+## Run from source
+
+Requires [Node.js](https://nodejs.org) 20+.
+
+```bash
+git clone https://github.com/codersan18/Intervio.git
+cd Intervio
+npm install
+npm start
+```
+
+| Command | What it does |
+|---|---|
+| `npm start` | Run the app |
+| `npm test` | Verify every lesson and problem solution produces the expected output |
+| `npx electron scripts/smoke.js` | End-to-end UI test of the real app (saves screenshots to `dist/smoke`) |
+| `npm run dist` | Build installers for your OS into `dist/` |
+
+## Releasing
+
+Push a version tag and GitHub Actions builds Windows, macOS and Linux installers and publishes a release:
+
+```bash
+npm version patch   # bumps package.json and creates a tag like v1.0.1
+git push --follow-tags
+```
+
+## Project structure
+
+```
+main.js                 Electron main process: window, settings, AI provider calls
+preload.js              Safe bridge between the UI and the main process
+src/
+  index.html, styles.css, app.js   UI and views
+  interview.js          Mock interview engine (AI + offline)
+  runner.js             Code execution manager (time limits)
+  workers/              Sandboxed JavaScript and Python (Pyodide) runners
+  data/                 Lessons, practice problems, interview question bank
+scripts/                Content validator, smoke test, icon generator
+```
+
+## Contributing
+
+New lessons, problems and interview questions are very welcome — they live in plain JavaScript files under `src/data/`. Run `npm test` to check that your solutions and expected outputs are correct before opening a pull request.
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,62 @@
+// Runs Python with Pyodide (CPython compiled to WebAssembly). Downloaded once on first use, then cached.
+const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+let pyodidePromise = null;
+
+function load() {
+  if (!pyodidePromise) {
+    pyodidePromise = (async () => {
+      importScripts(PYODIDE_URL + 'pyodide.js');
+      return await self.loadPyodide({ indexURL: PYODIDE_URL });
+    })();
+    pyodidePromise.catch(() => { pyodidePromise = null; });
+  }
+  return pyodidePromise;
+}
+
+function shortError(err) {
+  const msg = String(err && err.message || err);
+  const lines = msg.trim().split('\n');
+  // Drop Pyodide's internal frames; keep the user's frames and the final error line.
+  const idx = lines.findIndex(l => l.includes('File "<exec>"'));
+  return (idx >= 0 ? ['Traceback (most recent call last):', ...lines.slice(idx)] : lines.slice(-3)).join('\n');
+}
+
+self.onmessage = async (e) => {
+  const { type, mode, code, fnName, tests } = e.data;
+  let py;
+  try {
+    py = await load();
+  } catch (err) {
+    self.postMessage({ ok: false, error: 'Could not load the Python runtime. An internet connection is needed the first time you run Python.\n' + err });
+    return;
+  }
+  if (type === 'init') { self.postMessage({ ok: true, ready: true }); return; }
+
+  const out = [];
+  py.setStdout({ batched: (s) => out.push(s) });
+  py.setStderr({ batched: (s) => out.push(s) });
+  const ns = py.globals.get('dict')();
+  try {
+    await py.runPythonAsync(code, { globals: ns });
+    if (mode === 'run') {
+      self.postMessage({ ok: true, output: out.join('\n') });
+      return;
+    }
+    const results = [];
+    for (const t of tests) {
+      ns.set('__args_json', JSON.stringify(t.args));
+      try {
+        const r = py.runPython(`import json as __j\n__j.dumps(${fnName}(*__j.loads(__args_json)))`, { globals: ns });
+        const got = JSON.parse(r);
+        results.push({ pass: JSON.stringify(got) === JSON.stringify(t.expected), got, expected: t.expected, args: t.args });
+      } catch (err) {
+        results.push({ pass: false, error: shortError(err), expected: t.expected, args: t.args });
+      }
+    }
+    self.postMessage({ ok: true, output: out.join('\n'), results });
+  } catch (err) {
+    self.postMessage({ ok: false, output: out.join('\n'), error: shortError(err) });
+  } finally {
+    ns.destroy();
+  }
+};

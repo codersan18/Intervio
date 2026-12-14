@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Intervio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">i</div>
+        <div>
+          <div class="brand-name">Intervio</div>
+          <div class="brand-sub">Free interview prep</div>
+        </div>
+      </div>
+      <nav>
+        <button class="nav-item" data-view="dashboard"><span class="ico">🏠</span>Dashboard</button>
+        <button class="nav-item" data-view="learn"><span class="ico">📚</span>Learn</button>
+        <button class="nav-item" data-view="practice"><span class="ico">💪</span>Practice</button>
+        <button class="nav-item" data-view="interview"><span class="ico">🎤</span>Mock Interview</button>
+        <button class="nav-item" data-view="settings"><span class="ico">⚙️</span>Settings</button>
+      </nav>
+      <div class="sidebar-foot">
+        <div id="ai-status" class="ai-status"></div>
+        <div class="version" id="version"></div>
+      </div>
+    </aside>
+    <main id="view" class="view"></main>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script src="data/lessons.js"></script>
+  <script src="data/problems.js"></script>
+  <script src="data/interview-bank.js"></script>
+  <script src="runner.js"></script>
+  <script src="interview.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
