@@ -1,12 +1,14 @@
 <p align="center"><img src="build/icon.png" width="96" alt="Intervio logo"></p>
 
 <h1 align="center">Intervio</h1>
-<p align="center"><b>Free, open-source desktop app for interview preparation.</b><br>
+<p align="center"><b>Free, open-source website for interview preparation.</b><br>
 Learn coding languages · work out on coding problems · take AI mock interviews.</p>
 
 <p align="center">
-  <a href="https://github.com/codersan18/Intervio/releases/latest"><b>⬇ Download for Windows, macOS & Linux</b></a>
+  <a href="https://codersan18.github.io/Intervio/"><b>🌐 Open Intervio → codersan18.github.io/Intervio</b></a>
 </p>
+
+No sign-up, no install — it runs entirely in your browser (desktop and mobile).
 
 ---
 
@@ -25,7 +27,7 @@ Short, interactive lessons with a code editor built in. Every lesson has a runna
 Realistic interviews for **Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR** roles at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 
 ### 📈 Progress tracking
-Dashboard with completed lessons, solved problems, interview scores and a daily streak. Everything is stored locally on your computer.
+Dashboard with completed lessons, solved problems, interview scores and a daily streak. Everything is stored locally in your browser.
 
 ## 100% free
 
@@ -38,13 +40,15 @@ Intervio is MIT-licensed and costs nothing. For the AI interviewer you can choos
 | **Google Gemini** | Free tier | Free key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 | **Groq / OpenRouter** (OpenAI-compatible) | Free tiers / free models | Free key from [console.groq.com/keys](https://console.groq.com/keys) or [openrouter.ai/keys](https://openrouter.ai/keys) |
 
-API keys are encrypted with your operating system's keychain and are only sent to the provider you choose.
+API keys stay in your browser and are only sent to the provider you choose.
 
-> Python runs in the app with [Pyodide](https://pyodide.org). The first time you run Python it downloads the runtime (~10 MB), so you need internet once.
+> **Ollama on the website:** browsers need Ollama's permission to talk to it. Set the environment variable `OLLAMA_ORIGINS=https://codersan18.github.io` and restart Ollama.
 
-## Install
+> Python runs in the browser with [Pyodide](https://pyodide.org). The first time you run Python it downloads the runtime (~10 MB).
 
-Download the latest installer from the [Releases page](https://github.com/codersan18/Intervio/releases/latest):
+## Optional desktop app
+
+The same app is also available as a desktop app from the [Releases page](https://github.com/codersan18/Intervio/releases/latest):
 
 - **Windows**: `Intervio-Setup-x.y.z.exe` (installer) or `Intervio-Portable-x.y.z.exe` (no install). Windows SmartScreen may warn because the app is not code-signed — click *More info → Run anyway*.
 - **macOS**: `.dmg` (`-arm64` for Apple Silicon). The app is not notarized: right-click the app → *Open* the first time.
@@ -52,18 +56,21 @@ Download the latest installer from the [Releases page](https://github.com/coders
 
 ## Run from source
 
-Requires [Node.js](https://nodejs.org) 20+.
+The website is plain HTML/CSS/JS in `src/` — no build step. Serve that folder with any static server:
 
 ```bash
 git clone https://github.com/codersan18/Intervio.git
-cd Intervio
-npm install
-npm start
+cd Intervio/src
+python -m http.server 8000   # then open http://localhost:8000
 ```
+
+Every push to `main` redeploys the website to GitHub Pages automatically.
+
+For the desktop app or the test scripts you need [Node.js](https://nodejs.org) 20+ and `npm install`.
 
 | Command | What it does |
 |---|---|
-| `npm start` | Run the app |
+| `npm start` | Run the desktop app |
 | `npm test` | Verify every lesson and problem solution produces the expected output |
 | `npx electron scripts/smoke.js` | End-to-end UI test of the real app (saves screenshots to `dist/smoke`) |
 | `npm run dist` | Build installers for your OS into `dist/` |
@@ -80,15 +87,16 @@ git push --follow-tags
 ## Project structure
 
 ```
-main.js                 Electron main process: window, settings, AI provider calls
-preload.js              Safe bridge between the UI and the main process
-src/
+src/                    The website (deployed to GitHub Pages as-is)
   index.html, styles.css, app.js   UI and views
+  ai-core.js            AI provider calls + settings (shared with the desktop app)
+  web-bridge.js         Browser storage for settings
   interview.js          Mock interview engine (AI + offline)
   runner.js             Code execution manager (time limits)
   workers/              Sandboxed JavaScript and Python (Pyodide) runners
   data/                 Lessons, practice problems, interview question bank
 scripts/                Content validator, smoke test, icon generator
+main.js, preload.js     Optional Electron desktop wrapper
 ```
 
 ## Contributing

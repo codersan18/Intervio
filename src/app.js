@@ -72,6 +72,7 @@
     },
   };
 
+  const IS_WEB = window.intervio.platform === 'web';
   let SETTINGS = null;
   const PROVIDER_NAMES = { offline: 'Built-in (offline)', ollama: 'Ollama (local)', gemini: 'Google Gemini', openai: 'OpenAI-compatible' };
   function refreshAiStatus() {
@@ -702,7 +703,7 @@
           <div class="row"><button class="btn primary" id="save">Save settings</button><button class="btn" id="test">Test connection</button><span id="test-out" class="muted"></span></div>
           <div class="card">
             <h3>Your data</h3>
-            <p class="muted">Progress is stored only on this computer. API keys are encrypted with your operating system's keychain.</p>
+            <p class="muted">${IS_WEB ? 'Progress and API keys are stored only in this browser (local storage) and keys are sent only to the provider you pick. Use a private device for API keys.' : "Progress is stored only on this computer. API keys are encrypted with your operating system's keychain."}</p>
             <div class="row"><button class="btn sm" id="export">Export progress</button><button class="btn sm danger" id="reset-all">Reset all progress</button></div>
           </div>
         </div>`;
@@ -712,6 +713,7 @@
         ollama: () => `
           <ol class="small muted"><li>Install Ollama from <a href="https://ollama.com/download" target="_blank">ollama.com/download</a></li>
           <li>In a terminal run: <code>ollama pull llama3.2</code> (≈2 GB; or <code>qwen2.5:7b</code> / <code>gemma3</code> for better answers)</li>
+          ${IS_WEB ? `<li>Allow this website to talk to Ollama: set the environment variable <code>OLLAMA_ORIGINS=${esc(location.origin)}</code> and restart Ollama.</li>` : ''}
           <li>Click "Detect models" and pick one.</li></ol>
           <div class="grid cols-2">
             <label class="field"><span>Server URL</span><input class="input" id="ollama-url" value="${esc(s.ollama.baseUrl)}"/></label>
