@@ -26,8 +26,10 @@ Short, interactive lessons with a code editor built in. Every lesson has a runna
 ### 🎤 AI mock interviews
 Realistic interviews for **Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR** roles at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 
-### 📈 Progress tracking
-Dashboard with completed lessons, solved problems, interview scores and a daily streak. Everything is stored locally in your browser.
+### 📈 Progress tracking & accounts
+Dashboard with completed lessons, solved problems, interview scores and a daily streak. Use it as a guest (progress stays in your browser), or **create a free account** to save your progress and continue on any device. Guest progress is added to your account when you sign up.
+
+Accounts use [Neon](https://neon.com) Auth (email + password) and a Postgres table reached through the Neon Data API. Row-level security means each user can only read and write their own progress. AI API keys are never saved to your account.
 
 ## 100% free
 
