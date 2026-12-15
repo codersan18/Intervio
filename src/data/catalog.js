@@ -6,6 +6,7 @@ window.CATEGORIES = [
   { id: 'backend', name: 'Backend', desc: 'Servers, APIs, services and how they scale.' },
   { id: 'data', name: 'Data & Databases', desc: 'Store, query and analyse data.' },
   { id: 'devops', name: 'Cloud & DevOps', desc: 'Ship, run and operate software in production.' },
+  { id: 'ai', name: 'AI & Workflows', desc: 'Build with AI: LLMs, prompting, RAG, agents and automated workflows.' },
 ];
 
 window.TRACKS = window.TRACKS || [];
