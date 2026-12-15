@@ -20,6 +20,16 @@ window.addLessons = (trackId, lessons, after) => window.EXTRA_LESSONS.push([trac
 window.TRACK_OUTLINES = window.TRACK_OUTLINES || {}; // trackId → [[chapter, [lessonIds…]], …]
 /** Orders a track's lessons into chapters. Every lesson of the track must appear exactly once. */
 window.setOutline = (trackId, chapters) => { window.TRACK_OUTLINES[trackId] = chapters; };
+// ---- Documentation (W3Schools-style reference) and interview question banks ----
+window.DOCS = window.DOCS || {};       // trackId → [{ section, pages: [{ id, title, body: [html | TRY | CODE] }] }]
+window.QA_BANK = window.QA_BANK || {}; // trackId → [{ topic, items: [{ level, q, a, code }] }]
+/** Adds a documentation section. Page body = array of HTML strings, TRY(code) runnable examples and CODE(code, lang) listings. */
+window.addDocs = (trackId, section, pages) => { (window.DOCS[trackId] ||= []).push({ section, pages }); };
+window.TRY = (code) => ({ run: code.replace(/^\n+|\s+$/g, '') });
+window.CODE = (code, lang = '') => ({ code: code.replace(/^\n+|\s+$/g, ''), lang });
+/** Adds a topic of interview questions. level: 'Beginner' | 'Intermediate' | 'Advanced'. */
+window.addQA = (trackId, topic, items) => { (window.QA_BANK[trackId] ||= []).push({ topic, items }); };
+window.QA = (level, q, a, code) => ({ level, q, a, code });
 window.addQuiz = (lessonId, quiz) => { window.EXTRA_QUIZZES[lessonId] = (window.EXTRA_QUIZZES[lessonId] || []).concat(quiz); };
 window.IQ = (q, keywords, answer) => ({ q, keywords: keywords.split(';'), answer });     // interview question
 window.addTrack = (t) => {

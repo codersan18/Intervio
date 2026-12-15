@@ -53,7 +53,7 @@
   // ---------------- Progress store ----------------
   const KEY = 'intervio:progress:v1';
   const OWNER_KEY = 'intervio:owner'; // id of the account whose progress is in this browser ('' = guest)
-  const emptyData = () => ({ lessons: {}, solved: {}, interviews: [], days: [], drafts: {} });
+  const emptyData = () => ({ lessons: {}, solved: {}, interviews: [], days: [], drafts: {}, qaKnown: {} });
   const Store = {
     data: (() => {
       try { return { ...emptyData(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
@@ -91,6 +91,7 @@
       days: [...new Set([...a.days, ...b.days])].sort().slice(-400),
       drafts: { ...a.drafts, ...b.drafts },
       parts: { ...(a.parts || {}), ...(b.parts || {}) },
+      qaKnown: { ...(a.qaKnown || {}), ...(b.qaKnown || {}) },
     };
   }
 
@@ -143,7 +144,7 @@
     current = { name, params };
     if (cleanup) { try { cleanup(); } catch (_) { /* ignore */ } cleanup = null; }
     window.speechSynthesis && window.speechSynthesis.cancel();
-    const NAV_OF = { track: 'learn', lesson: 'learn', problem: 'practice', session: 'interview', report: 'interview' };
+    const NAV_OF = { track: 'learn', lesson: 'learn', problem: 'practice', session: 'interview', report: 'interview', qa: 'docs' };
     $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === (NAV_OF[name] || name)));
     view.className = 'view';
     view.scrollTop = 0;
@@ -219,6 +220,35 @@
     }
     out.innerHTML = parts.join('');
     return res.ok;
+  }
+
+  // ---------------- Documentation & interview questions ----------------
+  const docPages = (trackId) => (window.DOCS[trackId] || []).flatMap(s => s.pages.map(p => ({ ...p, section: s.section })));
+  const qaItems = (trackId) => (window.QA_BANK[trackId] || []).flatMap(g => g.items.map(i => ({ ...i, topic: g.topic })));
+  function hashStr(s) {
+    let h = 2166136261;
+    for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    return (h >>> 0).toString(36);
+  }
+  const qaId = (trackId, item) => trackId + ':' + hashStr(item.q);
+  /** Course / Documentation / Interview questions tabs for a technology that has docs or a question bank. */
+  function trackTabs(track, active) {
+    if (!window.DOCS[track.id] && !window.QA_BANK[track.id]) return '';
+    const tabs = [['track', 'Course'], window.DOCS[track.id] && ['docs', 'Documentation'], window.QA_BANK[track.id] && ['qa', 'Interview questions']].filter(Boolean);
+    return `<div class="tabs track-tabs">${tabs.map(([v, label]) => `<button class="tab ${v === active ? 'on' : ''}" data-ttab="${v}">${label}</button>`).join('')}</div>`;
+  }
+  function bindTrackTabs(track) {
+    $$('[data-ttab]').forEach(b => b.addEventListener('click', () => go(b.dataset.ttab, { trackId: track.id })));
+  }
+  function renderDocBody(body) {
+    return body.map(part => {
+      if (typeof part === 'string') return part;
+      if (part.run !== undefined) {
+        return `<div class="try"><div class="try-head"><span class="small muted">Try it yourself: edit the code, then run it</span><button class="btn sm primary" data-try>▶ Run</button></div>` +
+          `<pre class="try-code" contenteditable="plaintext-only" spellcheck="false" data-orig="${esc(part.run)}">${esc(part.run)}</pre><div class="output try-out" hidden></div></div>`;
+      }
+      return `<pre class="doc-code">${part.lang ? `<span class="doc-lang">${esc(part.lang)}</span>` : ''}<code>${esc(part.code)}</code></pre>`;
+    }).join('\n');
   }
 
   // ---------------- Views ----------------
@@ -351,6 +381,186 @@
       $$('[data-cat]').forEach(b => b.onclick = () => go('learn', { cat: b.dataset.cat, q: $('#q').value }));
     },
 
+    docs({ trackId, page } = {}) {
+      const withDocs = window.TRACKS.filter(t => window.DOCS[t.id] || window.QA_BANK[t.id]);
+      if (!trackId) {
+        view.innerHTML = `
+          <h1>Documentation</h1>
+          <p class="muted">Complete reference guides you can read from A to Z, with runnable examples, plus interview questions with model answers.</p>
+          <div class="area-grid">${withDocs.map(t => `
+            <div class="card doc-card">
+              <div class="row">${badge(t, 'lg')}<div class="spacer"><h3 style="margin:0">${esc(t.name)}</h3>
+                <div class="muted small">${docPages(t.id).length} documentation pages · ${qaItems(t.id).length} interview questions</div></div></div>
+              <div class="row" style="margin-top:14px">
+                ${window.DOCS[t.id] ? `<button class="btn primary sm" data-docs="${t.id}">Read the documentation</button>` : ''}
+                ${window.QA_BANK[t.id] ? `<button class="btn sm" data-qa="${t.id}">Interview questions</button>` : ''}
+              </div>
+            </div>`).join('')}</div>
+          <p class="muted small" style="margin-top:18px">More technologies are being added. Every technology also has a course under Technologies.</p>`;
+        $$('[data-docs]').forEach(b => b.onclick = () => go('docs', { trackId: b.dataset.docs }));
+        $$('[data-qa]').forEach(b => b.onclick = () => go('qa', { trackId: b.dataset.qa }));
+        return;
+      }
+      const track = window.TRACKS.find(t => t.id === trackId);
+      if (!track || !window.DOCS[trackId]) return go('docs');
+      const pages = docPages(trackId);
+      Store.data.docsLast ||= {};
+      let idx = pages.findIndex(p => p.id === (page || Store.data.docsLast[trackId]));
+      if (idx < 0) idx = 0;
+      const p = pages[idx];
+      if (Store.data.docsLast[trackId] !== p.id) { Store.data.docsLast[trackId] = p.id; Store.save(); }
+      const prev = pages[idx - 1], next = pages[idx + 1];
+      view.innerHTML = `
+        <div class="docs-top row">
+          <button class="btn ghost sm" id="back">← ${esc(track.name)}</button>
+          <div class="spacer"></div>
+          ${trackTabs(track, 'docs')}
+        </div>
+        <div class="docs">
+          <aside class="docs-nav">
+            <input class="input" id="docs-q" type="search" placeholder="Search ${pages.length} topics…" />
+            <select class="input docs-select" id="docs-select">${(window.DOCS[trackId]).map(s => `<optgroup label="${esc(s.section)}">${s.pages.map(x => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</optgroup>`).join('')}</select>
+            <nav class="docs-toc">${window.DOCS[trackId].map(s => `<div class="docs-sec">${esc(s.section)}</div>` +
+              s.pages.map(x => `<a class="docs-link ${x.id === p.id ? 'active' : ''}" data-page="${x.id}">${esc(x.title)}</a>`).join('')).join('')}
+              <div class="empty small" id="docs-none" hidden>No topic matches.</div></nav>
+          </aside>
+          <article class="card docs-page lesson-body">
+            <div class="muted small">${esc(track.name)} · ${esc(p.section)} · page ${idx + 1} of ${pages.length}</div>
+            <h1>${esc(p.title)}</h1>
+            ${renderDocBody(p.body)}
+            <div class="docs-pager">
+              ${prev ? `<button class="btn" data-page="${prev.id}">❮ ${esc(prev.title)}</button>` : '<span></span>'}
+              ${next ? `<button class="btn primary" data-page="${next.id}">${esc(next.title)} ❯</button>` : `<button class="btn primary" data-ttab="qa">Interview questions ❯</button>`}
+            </div>
+          </article>
+        </div>`;
+      $('#back').onclick = () => go('track', { trackId });
+      bindTrackTabs(track);
+      const open = (id) => go('docs', { trackId, page: id });
+      $$('[data-page]').forEach(a => a.addEventListener('click', () => open(a.dataset.page)));
+      $('#docs-select').onchange = (e) => open(e.target.value);
+      const active = $('.docs-link.active');
+      if (active) active.scrollIntoView({ block: 'center' });
+      view.scrollTop = 0;
+      // Search titles and page text.
+      const text = new Map(pages.map(x => [x.id, (x.title + ' ' + x.body.map(b => typeof b === 'string' ? b.replace(/<[^>]+>/g, ' ') : (b.run ?? b.code)).join(' ')).toLowerCase()]));
+      $('#docs-q').addEventListener('input', (e) => {
+        const words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+        let shown = 0;
+        $$('.docs-link').forEach(a => { const hit = words.every(w => text.get(a.dataset.page).includes(w)); a.hidden = !hit; shown += hit; });
+        $$('.docs-sec').forEach(h => {
+          let el = h.nextElementSibling, any = false;
+          while (el && el.classList.contains('docs-link')) { any ||= !el.hidden; el = el.nextElementSibling; }
+          h.hidden = !any;
+        });
+        $('#docs-none').hidden = shown > 0;
+      });
+      // Runnable examples.
+      $$('.try').forEach(box => {
+        const code = $('.try-code', box), out = $('.try-out', box), btn = $('[data-try]', box);
+        const run = async () => {
+          out.hidden = false;
+          out.innerHTML = '<span class="hint">Running…</span>';
+          btn.disabled = true;
+          const res = await window.Runner.run('js', { mode: 'run', code: code.innerText });
+          btn.disabled = false;
+          renderRun(out, res);
+        };
+        btn.onclick = run;
+        code.addEventListener('keydown', (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
+          if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '  '); }
+        });
+      });
+    },
+
+    qa({ trackId } = {}) {
+      const track = window.TRACKS.find(t => t.id === trackId);
+      if (!track || !window.QA_BANK[trackId]) return go('docs');
+      const groups = window.QA_BANK[trackId];
+      const all = qaItems(trackId);
+      Store.data.qaKnown ||= {};
+      const known = Store.data.qaKnown;
+      const role = window.INTERVIEW_ROLES.find(r => r.id === track.roleId);
+      const levels = ['All', 'Beginner', 'Intermediate', 'Advanced', 'Not known yet'];
+      let n = 0;
+      view.innerHTML = `
+        <div class="docs-top row">
+          <button class="btn ghost sm" id="back">← ${esc(track.name)}</button>
+          <div class="spacer"></div>
+          ${trackTabs(track, 'qa')}
+        </div>
+        <h1 style="margin-bottom:4px">${esc(track.name)} interview questions</h1>
+        <p class="muted" style="margin-top:0">${all.length} questions asked in real interviews, with model answers. Try to answer out loud first, then open the answer and tick the ones you can explain confidently.</p>
+        <div class="card qa-progress row">
+          <div class="spacer"><b id="qa-known-count"></b><div class="bar"><div id="qa-bar"></div></div></div>
+          ${role ? `<button class="btn primary sm" id="qa-mock">Practise in a mock interview</button>` : ''}
+        </div>
+        <div class="toolbar">
+          <div class="tabs">${levels.map((l, i) => `<button class="tab ${i === 0 ? 'on' : ''}" data-filter="${l}">${l}</button>`).join('')}</div>
+          <input class="input search" id="qa-q" type="search" placeholder="Search questions…" />
+          <button class="btn sm" id="qa-expand">Show all answers</button>
+        </div>
+        <div id="qa-list">${groups.map(g => `
+          <section class="qa-group">
+            <h2>${esc(g.topic)}</h2>
+            ${g.items.map(item => {
+              n++;
+              const id = qaId(trackId, item);
+              const [qText, ...qCode] = item.q.split('\n');
+              return `<details class="qa-item" data-id="${id}" data-level="${item.level}">
+                <summary><span class="qa-n">${n}.</span><span class="spacer">${esc(qText)}${qCode.length ? `<pre class="qa-q-code">${esc(qCode.join('\n'))}</pre>` : ''}</span><span class="qa-level ${item.level.toLowerCase()}">${item.level}</span><span class="qa-check" ${known[id] ? '' : 'hidden'}>✓</span></summary>
+                <div class="qa-a lesson-body">${item.a}${item.code ? `<pre class="doc-code"><code>${esc(item.code)}</code></pre>` : ''}
+                  <label class="qa-known"><input type="checkbox" ${known[id] ? 'checked' : ''} /> I can answer this confidently</label></div>
+              </details>`;
+            }).join('')}
+          </section>`).join('')}
+          <div class="empty" id="qa-none" hidden>No question matches.</div>
+        </div>`;
+      $('#back').onclick = () => go('track', { trackId });
+      bindTrackTabs(track);
+      if ($('#qa-mock')) $('#qa-mock').onclick = () => go('interview', { roleId: role.id });
+      const count = () => {
+        const k = all.filter(i => known[qaId(trackId, i)]).length;
+        $('#qa-known-count').textContent = `${k} of ${all.length} questions known`;
+        $('#qa-bar').style.width = (100 * k / all.length) + '%';
+      };
+      count();
+      let level = 'All';
+      const filter = () => {
+        const words = $('#qa-q').value.toLowerCase().split(/\s+/).filter(Boolean);
+        let shown = 0;
+        $$('.qa-item').forEach(d => {
+          const lv = level === 'All' || d.dataset.level === level || (level === 'Not known yet' && !known[d.dataset.id]);
+          const hit = lv && words.every(w => d.textContent.toLowerCase().includes(w));
+          d.hidden = !hit; shown += hit;
+        });
+        $$('.qa-group').forEach(g => { g.hidden = !$$('.qa-item', g).some(d => !d.hidden); });
+        $('#qa-none').hidden = shown > 0;
+      };
+      $$('[data-filter]').forEach(b => b.addEventListener('click', () => {
+        level = b.dataset.filter;
+        $$('[data-filter]').forEach(x => x.classList.toggle('on', x === b));
+        filter();
+      }));
+      $('#qa-q').addEventListener('input', filter);
+      let expanded = false;
+      $('#qa-expand').onclick = () => {
+        expanded = !expanded;
+        $$('.qa-item').forEach(d => { if (!d.hidden) d.open = expanded; });
+        $('#qa-expand').textContent = expanded ? 'Hide all answers' : 'Show all answers';
+      };
+      $$('.qa-item').forEach(d => {
+        $('input[type=checkbox]', d).addEventListener('change', (e) => {
+          if (e.target.checked) known[d.dataset.id] = Date.now(); else delete known[d.dataset.id];
+          $('.qa-check', d).hidden = !e.target.checked;
+          Store.save();
+          count();
+          if (level === 'Not known yet') filter();
+        });
+      });
+    },
+
     track({ trackId }) {
       const track = window.TRACKS.find(t => t.id === trackId);
       if (!track) return go('learn');
@@ -364,6 +574,7 @@
           ${badge(track, 'lg')}
           <div class="spacer"><div class="muted small">${esc(cat ? cat.name : '')}</div><h1 style="margin:2px 0 4px">${esc(track.name)}</h1><p class="muted" style="margin:0">${esc(track.blurb)}</p></div>
         </div>
+        ${trackTabs(track, 'track')}
         <div class="dash-grid">
           <div class="card lesson-list">
             <div class="row" style="padding:4px 4px 10px"><h3 class="spacer" style="margin:0">Lessons</h3><span class="muted small">${n}/${track.lessons.length} completed</span></div>
@@ -385,6 +596,7 @@
           </div>
         </div>`;
       $('#back').onclick = () => go('learn');
+      bindTrackTabs(track);
       if ($('#interview')) $('#interview').onclick = () => go('interview', { roleId: role.id });
       if ($('[data-go-practice]')) $('[data-go-practice]').onclick = () => go('practice');
       $$('[data-lesson]').forEach(r => r.addEventListener('click', () => go('lesson', { trackId: track.id, lessonId: r.dataset.lesson })));
@@ -1010,7 +1222,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
       if ($('[data-go-account]')) $('[data-go-account]').onclick = (e) => { e.preventDefault(); go('account'); };
       $('#reset-all').onclick = () => {
         if (!confirm(`Delete all lessons, solved problems, drafts and interview reports${window.Cloud.user ? ' from your account on every device' : ''}? This cannot be undone.`)) return;
-        Store.data = { lessons: {}, solved: {}, interviews: [], days: [], drafts: {} }; Store.save();
+        Store.data = emptyData(); Store.save();
         toast('Progress reset');
       };
     },

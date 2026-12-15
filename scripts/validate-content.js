@@ -209,6 +209,44 @@ function runPy(code) {
     }
   }
 
+  console.log('Documentation');
+  for (const [trackId, sections] of Object.entries(win.DOCS || {})) {
+    if (!win.TRACKS.some(t => t.id === trackId)) fail(`docs for unknown track ${trackId}`);
+    const ids = new Set();
+    let pages = 0, examples = 0;
+    for (const sec of sections) {
+      if (!sec.section || !Array.isArray(sec.pages) || !sec.pages.length) fail(`${trackId}: empty docs section ${sec.section}`);
+      for (const p of sec.pages) {
+        checks++; pages++;
+        if (!p.id || !p.title || !Array.isArray(p.body) || !p.body.length) { fail(`${trackId}: incomplete doc page ${p.id}`); continue; }
+        if (ids.has(p.id)) fail(`${trackId}: duplicate doc page id ${p.id}`);
+        ids.add(p.id);
+        for (const part of p.body) {
+          if (typeof part === 'string' || part.code !== undefined) continue;
+          if (part.run === undefined) { fail(`${trackId}/${p.id}: unknown body part`); continue; }
+          examples++;
+          const res = await runJsWorker({ mode: 'run', code: part.run });
+          if (!res.ok) fail(`${trackId}/${p.id}: example errors: ${res.error}\n${part.run.slice(0, 120)}`);
+          else if (!normalize(res.output)) fail(`${trackId}/${p.id}: example prints nothing`);
+        }
+      }
+    }
+    console.log(`  ✓ ${trackId}: ${pages} pages, ${examples} runnable examples`);
+  }
+  console.log('Interview questions');
+  for (const [trackId, groups] of Object.entries(win.QA_BANK || {})) {
+    const seen = new Set();
+    let n = 0;
+    for (const g of groups) for (const item of g.items) {
+      checks++; n++;
+      if (!g.topic || !item.q || !item.a) fail(`${trackId}: incomplete question ${item.q}`);
+      if (!['Beginner', 'Intermediate', 'Advanced'].includes(item.level)) fail(`${trackId}: bad level ${item.level} for "${item.q}"`);
+      if (seen.has(item.q)) fail(`${trackId}: duplicate question "${item.q}"`);
+      seen.add(item.q);
+    }
+    console.log(`  ✓ ${trackId}: ${n} questions`);
+  }
+
   console.log('Code challenges');
   for (const track of win.TRACKS) {
     const items = printChallenges(track);
