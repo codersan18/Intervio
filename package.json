@@ -1,6 +1,6 @@
 {
   "name": "intervio",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "private": true,
   "description": "Free, open-source website to learn coding languages, practice problems and take AI mock interviews.",
   "license": "MIT",
@@ -16,8 +16,16 @@
     "csp": "node scripts/update-csp.js"
   },
   "devDependencies": {
+    "@angular/common": "22.3.3",
+    "@angular/compiler": "22.3.3",
+    "@angular/core": "22.3.3",
+    "@angular/forms": "22.3.3",
+    "@angular/platform-browser": "22.3.3",
+    "@angular/platform-server": "22.3.3",
+    "@angular/router": "22.3.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "rxjs": "7.8.2",
     "typescript": "5.9.3"
   }
 }

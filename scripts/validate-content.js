@@ -62,6 +62,7 @@ const previewCtx = { window: { addEventListener() {} } };
 vm.createContext(previewCtx);
 vm.runInContext(fs.readFileSync(path.join(root, 'src', 'react-preview.js'), 'utf8'), previewCtx);
 const ReactPreview = previewCtx.window.ReactPreview;
+const { runAngularDoc, cleanup: cleanupAngular } = require('./angular-doc-runner.js');
 function runReactDoc(source) {
   const ts = tsLib;
   const { code, name } = ReactPreview.prepare(source);
@@ -311,6 +312,12 @@ function runPy(code) {
             if (problem) fail(`${trackId}/${p.id}: example ${problem}\n${code.slice(0, 120)}`);
             continue;
           }
+          if (docTrack.docsLang === 'ng') {
+            const r = await runAngularDoc(code);
+            if (r.skipped) { fail(`${trackId}: Angular is not installed (run npm install)`); break; }
+            if (r.error) fail(`${trackId}/${p.id}: example ${r.error}\n${code.slice(0, 120)}`);
+            continue;
+          }
           if (docTrack.docsLang === 'jsx') {
             const r = runReactDoc(code);
             if (r.error) fail(`${trackId}/${p.id}: example ${r.error}\n${code.slice(0, 120)}`);
@@ -342,6 +349,19 @@ function runPy(code) {
   const cspHashes = require('./update-csp.js').frameHashes();
   if (!cspHashes.every(h => html.includes(h))) fail('React preview scripts changed: run "npm run csp" to update the CSP hashes in src/index.html');
   else console.log('  ✓ React preview frame allowed by the Content-Security-Policy');
+  // The Angular preview frame loads the same Angular and rxjs versions the examples are checked with.
+  checks++;
+  {
+    const frame = fs.readFileSync(path.join(root, 'src', 'angular-frame.html'), 'utf8');
+    const pkg = require('../package.json').devDependencies;
+    const wanted = { '@angular/core': pkg['@angular/core'], '@angular/router': pkg['@angular/router'], rxjs: pkg.rxjs };
+    const preview = fs.readFileSync(path.join(root, 'src', 'angular-preview.js'), 'utf8');
+    const versions = [...frame.matchAll(/(@angular\/[a-z-]+|rxjs)@(\d[\w.-]*)/g)];
+    const bad = versions.filter(([, name, v]) => v !== (name === 'rxjs' ? wanted.rxjs : wanted['@angular/core']));
+    if (!versions.length || bad.length) fail(`angular-frame.html loads ${bad.map(m => m[0]).join(', ') || 'nothing'}: keep it in step with package.json`);
+    else if (!preview.includes(`ANGULAR_VERSION = '${wanted['@angular/core']}'`) || !preview.includes(`RXJS_VERSION = '${wanted.rxjs}'`)) fail('angular-preview.js versions differ from package.json');
+    else console.log(`  ✓ Angular preview frame loads Angular ${wanted['@angular/core']} and rxjs ${wanted.rxjs}, as checked here`);
+  }
   console.log('Interview questions');
   for (const [trackId, groups] of Object.entries(win.QA_BANK || {})) {
     const seen = new Set();
@@ -434,6 +454,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
   }
 
   if (!python) console.log('\n(Python not found — Python content was not executed.)');
+  cleanupAngular();
   console.log(`\n${checks} items checked, ${failures} failure(s).`);
   process.exit(failures ? 1 : 0);
 })();

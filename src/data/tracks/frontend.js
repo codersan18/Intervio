@@ -393,7 +393,7 @@ function List({ items }) {
 });
 
 addTrack({
-  id: 'angular', name: 'Angular', category: 'frontend', icon: 'Ng', color: '#dd0031',
+  id: 'angular', name: 'Angular', category: 'frontend', icon: 'Ng', color: '#dd0031', docsLang: 'ng',
   blurb: 'A full framework for large enterprise apps: components, DI, RxJS and signals.',
   lessons: [
     {

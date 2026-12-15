@@ -1,0 +1,78 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Frame for the Angular documentation previews (see angular-preview.js). It is always loaded in a sandboxed
+     iframe (scripts only, opaque origin: no access to the site, its storage or cookies). It has its own
+     Content-Security-Policy because Angular's JIT template compiler needs eval, which the main page does not allow.
+     Keep the versions in step with angular-preview.js (npm test checks them). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://esm.sh blob:; style-src 'unsafe-inline'; img-src data: https:; font-src https:; connect-src https:">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 14px; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #e6e8ef; background: #151823; }
+  button { font: inherit; padding: 5px 12px; border-radius: 7px; border: 1px solid #3a4259; background: #232838; color: inherit; cursor: pointer; }
+  button:hover { border-color: #7c6cff; }
+  button:disabled { opacity: .5; cursor: default; }
+  input, select, textarea { font: inherit; padding: 5px 8px; border-radius: 7px; border: 1px solid #3a4259; background: #0f1117; color: inherit; }
+  input[type=checkbox], input[type=radio] { padding: 0; }
+  h1, h2, h3 { margin: 0 0 8px; line-height: 1.25; } p { margin: 0 0 8px; } ul, ol { margin: 0 0 8px; padding-left: 22px; }
+  a { color: #a99dff; } code { background: #232838; padding: 1px 5px; border-radius: 5px; }
+  .ng-invalid.ng-touched { border-color: #f87171; }
+</style>
+<script type="importmap">{ "imports": {
+  "@angular/core": "https://cdn.jsdelivr.net/npm/@angular/core@22.3.3/fesm2022/core.mjs",
+  "@angular/core/primitives/signals": "https://cdn.jsdelivr.net/npm/@angular/core@22.3.3/fesm2022/primitives-signals.mjs",
+  "@angular/core/primitives/di": "https://cdn.jsdelivr.net/npm/@angular/core@22.3.3/fesm2022/primitives-di.mjs",
+  "@angular/core/rxjs-interop": "https://cdn.jsdelivr.net/npm/@angular/core@22.3.3/fesm2022/rxjs-interop.mjs",
+  "@angular/common": "https://cdn.jsdelivr.net/npm/@angular/common@22.3.3/fesm2022/common.mjs",
+  "@angular/common/http": "https://cdn.jsdelivr.net/npm/@angular/common@22.3.3/fesm2022/http.mjs",
+  "@angular/compiler": "https://cdn.jsdelivr.net/npm/@angular/compiler@22.3.3/fesm2022/compiler.mjs",
+  "@angular/platform-browser": "https://cdn.jsdelivr.net/npm/@angular/platform-browser@22.3.3/fesm2022/platform-browser.mjs",
+  "@angular/forms": "https://cdn.jsdelivr.net/npm/@angular/forms@22.3.3/fesm2022/forms.mjs",
+  "@angular/forms/signals": "https://cdn.jsdelivr.net/npm/@angular/forms@22.3.3/fesm2022/signals.mjs",
+  "@angular/router": "https://cdn.jsdelivr.net/npm/@angular/router@22.3.3/fesm2022/router.mjs",
+  "rxjs": "https://esm.sh/rxjs@7.8.2",
+  "rxjs/operators": "https://esm.sh/rxjs@7.8.2/operators"
+} }</script>
+<script>
+  // Same protocol as the React preview frame: the parent sends { token, code }; the frame reports logs,
+  // errors, its height and 'ready' back, tagged with the token.
+  let token = null;
+  const send = (m) => token && parent.postMessage(Object.assign({ __rp: token }, m), '*');
+  const fmt = (a) => {
+    if (typeof a === 'string') return a;
+    if (a instanceof Error) return a.name + ': ' + a.message;
+    try { return JSON.stringify(a); } catch (_) { return String(a); }
+  };
+  for (const level of ['log', 'info', 'warn', 'error']) {
+    const orig = console[level].bind(console);
+    console[level] = (...args) => { orig(...args); send({ type: 'log', level, text: args.map(fmt).join(' ') }); };
+  }
+  addEventListener('error', (e) => send({ type: 'error', text: e.error ? fmt(e.error) : e.message }));
+  addEventListener('unhandledrejection', (e) => send({ type: 'error', text: 'Unhandled promise rejection: ' + fmt(e.reason) }));
+  const height = () => send({ type: 'height', value: Math.ceil(document.body.getBoundingClientRect().height) });
+  addEventListener('message', async (e) => {
+    if (e.source !== parent || token || !e.data || typeof e.data.code !== 'string') return;
+    token = e.data.token;
+    new ResizeObserver(height).observe(document.body);
+    const url = URL.createObjectURL(new Blob([e.data.code], { type: 'text/javascript' }));
+    try {
+      await import(url);
+      requestAnimationFrame(height);
+      setTimeout(height, 50);
+      setTimeout(height, 500);
+      send({ type: 'ready' });
+    } catch (err) {
+      const message = String(err && err.message);
+      const missing = /resolve module specifier "([^"]+)"/.exec(message);
+      const offline = /fetch|import|network/i.test(message) && !navigator.onLine;
+      send({ type: 'error', text: offline ? 'Could not load Angular. An internet connection is needed to run Angular examples.'
+        : missing ? 'This preview can\'t load "' + missing[1] + '". Examples can import: ' + Object.keys(JSON.parse(document.querySelector('script[type=importmap]').textContent).imports).join(', ') + '.'
+        : fmt(err) });
+    }
+  });
+  parent.postMessage({ __rpFrame: true }, '*');
+</script>
+</head>
+<body><app-root></app-root></body>
+</html>

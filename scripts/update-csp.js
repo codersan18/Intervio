@@ -1,5 +1,5 @@
 // Updates the sha256 hashes of the React preview frame's inline scripts in the Content-Security-Policy of
-// src/index.html. Run it (npm run csp) after changing FRAME_IMPORT_MAP or FRAME_BOOT in src/react-preview.js.
+// src/index.html. Run it (npm run csp) after changing FRAME_IMPORT_MAP or FRAME_BOOT in src/react-preview.js. (The Angular preview frame, angular-frame.html, has its own policy.)
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
