@@ -27,6 +27,29 @@ function transpile(ts, code) {
   return { js: out.outputText.replace(/^"use strict";\s*/, '').replace(/^export \{\};?\s*$/m, '') };
 }
 
+// Full type-check for TypeScript documentation examples (strict mode). Lines that are meant to fail
+// carry "// @ts-expect-error", so an example that no longer errors there is reported too.
+const tsLib = loadTs();
+const libCache = new Map();
+function typeCheck(code) {
+  const ts = tsLib;
+  const options = { strict: true, noEmit: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
+    moduleDetection: ts.ModuleDetectionKind.Force, lib: ['lib.es2023.d.ts', 'lib.dom.d.ts'], types: [], skipLibCheck: true };
+  const host = ts.createCompilerHost(options);
+  const getSourceFile = host.getSourceFile.bind(host);
+  host.getSourceFile = (name, lang) => {
+    if (name === 'example.ts') return ts.createSourceFile(name, code, lang, true);
+    if (!libCache.has(name)) libCache.set(name, getSourceFile(name, lang));
+    return libCache.get(name);
+  };
+  const program = ts.createProgram(['example.ts'], options, host);
+  const diags = ts.getPreEmitDiagnostics(program).filter(d => d.category === ts.DiagnosticCategory.Error);
+  return diags.map(d => {
+    const where = d.file && d.start != null ? 'line ' + (d.file.getLineAndCharacterOfPosition(d.start).line + 1) + ': ' : '';
+    return where + ts.flattenDiagnosticMessageText(d.messageText, ' ');
+  }).join('; ');
+}
+
 // SQL: run with CPython's sqlite3, formatting rows exactly like src/workers/sql-worker.js.
 const SQL_RUNNER = `
 import sqlite3, sys
@@ -211,7 +234,9 @@ function runPy(code) {
 
   console.log('Documentation');
   for (const [trackId, sections] of Object.entries(win.DOCS || {})) {
-    if (!win.TRACKS.some(t => t.id === trackId)) fail(`docs for unknown track ${trackId}`);
+    const docTrack = win.TRACKS.find(t => t.id === trackId);
+    if (!docTrack) { fail(`docs for unknown track ${trackId}`); continue; }
+    if (docTrack.lang === 'ts' && !tsLib) { console.log(`  - ${trackId} docs skipped (run npm install for TypeScript)`); continue; }
     const ids = new Set();
     let pages = 0, examples = 0;
     for (const sec of sections) {
@@ -225,7 +250,15 @@ function runPy(code) {
           if (typeof part === 'string' || part.code !== undefined) continue;
           if (part.run === undefined) { fail(`${trackId}/${p.id}: unknown body part`); continue; }
           examples++;
-          const res = await runJsWorker({ mode: 'run', code: part.run });
+          let code = part.run;
+          if (docTrack.lang === 'ts') {
+            const tc = typeCheck(code);
+            if (tc) { fail(`${trackId}/${p.id}: type error: ${tc}\n${code.slice(0, 120)}`); continue; }
+            const t = transpile(tsLib, code);
+            if (t.error) { fail(`${trackId}/${p.id}: ${t.error}`); continue; }
+            code = t.js;
+          }
+          const res = await runJsWorker({ mode: 'run', code });
           if (!res.ok) fail(`${trackId}/${p.id}: example errors: ${res.error}\n${part.run.slice(0, 120)}`);
           else if (!normalize(res.output)) fail(`${trackId}/${p.id}: example prints nothing`);
         }

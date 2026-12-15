@@ -240,11 +240,12 @@
   function bindTrackTabs(track) {
     $$('[data-ttab]').forEach(b => b.addEventListener('click', () => go(b.dataset.ttab, { trackId: track.id })));
   }
-  function renderDocBody(body) {
+  function renderDocBody(body, lang = 'js') {
+    const label = lang === 'ts' ? 'Try it yourself (TypeScript): edit the code, then run it' : 'Try it yourself: edit the code, then run it';
     return body.map(part => {
       if (typeof part === 'string') return part;
       if (part.run !== undefined) {
-        return `<div class="try"><div class="try-head"><span class="small muted">Try it yourself: edit the code, then run it</span><button class="btn sm primary" data-try>▶ Run</button></div>` +
+        return `<div class="try"><div class="try-head"><span class="small muted">${label}</span><button class="btn sm primary" data-try>▶ Run</button></div>` +
           `<pre class="try-code" contenteditable="plaintext-only" spellcheck="false" data-orig="${esc(part.run)}">${esc(part.run)}</pre><div class="output try-out" hidden></div></div>`;
       }
       return `<pre class="doc-code">${part.lang ? `<span class="doc-lang">${esc(part.lang)}</span>` : ''}<code>${esc(part.code)}</code></pre>`;
@@ -447,7 +448,7 @@
           <article class="card docs-page lesson-body">
             <div class="muted small">${esc(track.name)} · ${esc(p.section)} · page ${idx + 1} of ${pages.length}</div>
             <h1>${esc(p.title)}</h1>
-            ${renderDocBody(p.body)}
+            ${renderDocBody(p.body, track.lang)}
             <div class="docs-pager">
               ${prev ? `<button class="btn" data-page="${prev.id}">❮ ${esc(prev.title)}</button>` : '<span></span>'}
               ${next ? `<button class="btn primary" data-page="${next.id}">${esc(next.title)} ❯</button>` : `<button class="btn primary" data-ttab="qa">Interview questions ❯</button>`}
@@ -482,7 +483,7 @@
           out.hidden = false;
           out.innerHTML = '<span class="hint">Running…</span>';
           btn.disabled = true;
-          const res = await window.Runner.run('js', { mode: 'run', code: code.innerText });
+          const res = await window.Runner.run(track.lang === 'ts' ? 'ts' : 'js', { mode: 'run', code: code.innerText }, (msg) => { out.innerHTML = `<span class="hint">${esc(msg)}</span>`; });
           btn.disabled = false;
           renderRun(out, res);
         };
