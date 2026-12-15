@@ -56,6 +56,8 @@ function loadReact() {
   try { return { React: require('react'), ReactDOM: require('react-dom'), server: require('react-dom/server') }; } catch (_) { return null; }
 }
 const reactLib = loadReact();
+// Node.js documentation examples: run in real Node.js and in the website's runtime, outputs must match.
+const { checkNodeExample } = require('./node-doc-runner.js');
 const previewCtx = { window: { addEventListener() {} } };
 vm.createContext(previewCtx);
 vm.runInContext(fs.readFileSync(path.join(root, 'src', 'react-preview.js'), 'utf8'), previewCtx);
@@ -304,6 +306,11 @@ function runPy(code) {
           if (part.run === undefined) { fail(`${trackId}/${p.id}: unknown body part`); continue; }
           examples++;
           let code = part.run;
+          if (docTrack.docsLang === 'node') {
+            const problem = await checkNodeExample(code);
+            if (problem) fail(`${trackId}/${p.id}: example ${problem}\n${code.slice(0, 120)}`);
+            continue;
+          }
           if (docTrack.docsLang === 'jsx') {
             const r = runReactDoc(code);
             if (r.error) fail(`${trackId}/${p.id}: example ${r.error}\n${code.slice(0, 120)}`);
@@ -338,15 +345,25 @@ function runPy(code) {
   console.log('Interview questions');
   for (const [trackId, groups] of Object.entries(win.QA_BANK || {})) {
     const seen = new Set();
-    let n = 0;
+    let n = 0, outputQs = 0;
     for (const g of groups) for (const item of g.items) {
       checks++; n++;
       if (!g.topic || !item.q || !item.a) fail(`${trackId}: incomplete question ${item.q}`);
       if (!['Beginner', 'Intermediate', 'Advanced'].includes(item.level)) fail(`${trackId}: bad level ${item.level} for "${item.q}"`);
       if (seen.has(item.q)) fail(`${trackId}: duplicate question "${item.q}"`);
       seen.add(item.q);
+      // Node.js output questions: the first <pre> in the answer must be exactly what Node.js prints.
+      if (trackId === 'nodejs' && item.code && /print|output|order/i.test(item.q)) {
+        const m = /<pre>([\s\S]*?)<\/pre>/.exec(item.a);
+        if (!m) { fail(`${trackId}: output question without a <pre> answer: "${item.q}"`); continue; }
+        const unescape = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+        const real = require('./node-doc-runner.js').runRealNode(item.code);
+        const tidy = (t) => t.replace(/\r/g, '').split('\n').map(l => l.trimEnd()).join('\n').trim();
+        if (tidy(real.out) !== tidy(unescape(m[1]))) fail(`${trackId}: "${item.q}" answer says ${JSON.stringify(tidy(unescape(m[1])))} but Node.js prints ${JSON.stringify(tidy(real.out))}`);
+        else outputQs++;
+      }
     }
-    console.log(`  ✓ ${trackId}: ${n} questions`);
+    console.log(`  ✓ ${trackId}: ${n} questions${outputQs ? ` (${outputQs} output answers checked in Node.js)` : ''}`);
   }
 
   console.log('Code challenges');

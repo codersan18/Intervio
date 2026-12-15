@@ -18,6 +18,14 @@ window.Runner = (() => {
     });
   }
 
+  // Node.js documentation examples: a Node-compatible runtime (workers/node-worker.js), fresh per run.
+  async function runNode(payload) {
+    const w = new Worker('workers/node-worker.js');
+    const res = await once(w, payload, RUN_TIMEOUT, () => {});
+    w.terminate();
+    return res;
+  }
+
   async function runJS(payload) {
     const w = new Worker('workers/js-worker.js');
     const res = await once(w, payload, JS_TIMEOUT, () => {});
@@ -57,11 +65,12 @@ window.Runner = (() => {
     return runJS({ ...payload, code: compiled.js });
   }
 
-  /** lang: 'js' | 'ts' | 'py' | 'sql' | 'jsx' (compile only, for the React preview). payload: {mode:'run'|'test', code, fnName?, tests?} */
+  /** lang: 'js' | 'ts' | 'py' | 'sql' | 'node' | 'jsx' (compile only, for the React preview). payload: {mode:'run'|'test', code, fnName?, tests?} */
   function run(lang, payload, onStatus) {
     if (lang === 'py') return py.send(payload, onStatus);
     if (lang === 'ts') return runTS(payload, onStatus);
     if (lang === 'jsx') return ts.send({ code: payload.code, jsx: true }, onStatus);
+    if (lang === 'node') return runNode(payload);
     if (lang === 'sql') return sql.send({ code: payload.code, setup: window.SQL_SAMPLE_DB }, onStatus);
     return runJS(payload);
   }

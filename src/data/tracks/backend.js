@@ -166,7 +166,7 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
 });
 
 addTrack({
-  id: 'nodejs', name: 'Node.js', category: 'backend', icon: 'Nd', color: '#5fa04e',
+  id: 'nodejs', name: 'Node.js', category: 'backend', icon: 'Nd', color: '#5fa04e', docsLang: 'node',
   blurb: 'JavaScript on the server: the event loop, modules, Express APIs and streams.',
   lessons: [
     {

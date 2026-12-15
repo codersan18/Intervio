@@ -242,7 +242,7 @@
     $$('[data-ttab]').forEach(b => b.addEventListener('click', () => go(b.dataset.ttab, { trackId: track.id })));
   }
   function renderDocBody(body, lang = 'js') {
-    const label = { ts: 'Try it yourself (TypeScript): edit the code, then run it', py: 'Try it yourself (Python): edit the code, then run it', jsx: 'Try it yourself (React): edit the code, then run it to see the result' }[lang] || 'Try it yourself: edit the code, then run it';
+    const label = { ts: 'Try it yourself (TypeScript): edit the code, then run it', py: 'Try it yourself (Python): edit the code, then run it', jsx: 'Try it yourself (React): edit the code, then run it to see the result', node: 'Try it yourself (Node.js): edit the code, then run it' }[lang] || 'Try it yourself: edit the code, then run it';
     return body.map(part => {
       if (typeof part === 'string') return part;
       if (part.run !== undefined) {
@@ -508,7 +508,8 @@
             btn.disabled = false;
             return;
           }
-          const res = await window.Runner.run(['ts', 'py'].includes(track.lang) ? track.lang : 'js', { mode: 'run', code: code.innerText }, (msg) => { out.innerHTML = `<span class="hint">${esc(msg)}</span>`; });
+          const runLang = track.docsLang === 'node' ? 'node' : ['ts', 'py'].includes(track.lang) ? track.lang : 'js';
+          const res = await window.Runner.run(runLang, { mode: 'run', code: code.innerText }, (msg) => { out.innerHTML = `<span class="hint">${esc(msg)}</span>`; });
           btn.disabled = false;
           renderRun(out, res);
         };
