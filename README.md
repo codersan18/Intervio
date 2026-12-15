@@ -21,7 +21,7 @@ Short lessons for the technologies companies hire for, each ending with a quiz (
 - **Full language courses**: Python (14), TypeScript (9), SQL (11), Java (12), C# & .NET (12) and Go (12), from basics to interview-level topics such as closures, the event loop, generics, memory, concurrency and testing.
 ### JavaScript documentation & interview questions
 Open **Docs & interview Q&A** (or the tabs on the JavaScript page):
-- **Documentation**: a complete JavaScript reference in 104 short pages and 16 sections, read from A to Z with a searchable sidebar: basics, strings and numbers, arrays, dates and Math, loops, collections, types, regular expressions, errors and scope, `this`, modules and JSON, best practices, versions (ES5–ES2025), functions, classes, async, the HTML DOM, the browser BOM, Web APIs and quick-reference tables. 94 **"Try it yourself"** examples can be edited and run on the page.
+- **Documentation**: a complete JavaScript reference in 104 short pages and 18 sections, read from A to Z with a searchable sidebar: basics, strings and numbers, arrays, dates and Math, loops, collections, types, regular expressions, errors and scope, `this`, modules and JSON, best practices, versions (ES5–ES2025), functions, classes, async, the HTML DOM, the browser BOM, Web APIs and quick-reference tables. 94 **"Try it yourself"** examples can be edited and run on the page.
 - **Interview questions**: 104 questions with model answers in 11 topics, filterable by level (Beginner / Intermediate / Advanced), searchable, with a "known" tick-box that saves your progress.
 
 - **JavaScript, TypeScript, Python and SQL** lessons also have a code editor and an automatically checked exercise.

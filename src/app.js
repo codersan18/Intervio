@@ -384,20 +384,40 @@
     docs({ trackId, page } = {}) {
       const withDocs = window.TRACKS.filter(t => window.DOCS[t.id] || window.QA_BANK[t.id]);
       if (!trackId) {
+        const known = Store.data.qaKnown || {};
+        const last = Store.data.docsLast || {};
         view.innerHTML = `
-          <h1>Documentation</h1>
-          <p class="muted">Complete reference guides you can read from A to Z, with runnable examples, plus interview questions with model answers.</p>
-          <div class="area-grid">${withDocs.map(t => `
+          <h1 style="margin-bottom:4px">Documentation &amp; interview questions</h1>
+          <p class="muted" style="margin-top:0">Complete reference guides you can read from A to Z, with examples you can edit and run, plus interview questions with model answers.</p>
+          <div class="doc-cards">${withDocs.map(t => {
+            const pages = docPages(t.id), qs = qaItems(t.id);
+            const examples = pages.reduce((n, p) => n + p.body.filter(b => b && b.run !== undefined).length, 0);
+            const knownN = qs.filter(i => known[qaId(t.id, i)]).length;
+            const lastPage = pages.find(p => p.id === last[t.id]);
+            return `
             <div class="card doc-card">
-              <div class="row">${badge(t, 'lg')}<div class="spacer"><h3 style="margin:0">${esc(t.name)}</h3>
-                <div class="muted small">${docPages(t.id).length} documentation pages · ${qaItems(t.id).length} interview questions</div></div></div>
-              <div class="row" style="margin-top:14px">
-                ${window.DOCS[t.id] ? `<button class="btn primary sm" data-docs="${t.id}">Read the documentation</button>` : ''}
-                ${window.QA_BANK[t.id] ? `<button class="btn sm" data-qa="${t.id}">Interview questions</button>` : ''}
+              <div class="doc-card-head">
+                ${badge(t, 'lg')}
+                <div class="spacer">
+                  <h2>${esc(t.name)}</h2>
+                  <p class="muted">${esc(t.blurb)}</p>
+                </div>
               </div>
-            </div>`).join('')}</div>
-          <p class="muted small" style="margin-top:18px">More technologies are being added. Every technology also has a course under Technologies.</p>`;
-        $$('[data-docs]').forEach(b => b.onclick = () => go('docs', { trackId: b.dataset.docs }));
+              <div class="doc-stats">
+                <div><b>${pages.length}</b><span>pages</span></div>
+                <div><b>${(window.DOCS[t.id] || []).length}</b><span>sections</span></div>
+                <div><b>${examples}</b><span>runnable examples</span></div>
+                <div><b>${qs.length}</b><span>interview questions</span></div>
+              </div>
+              ${window.DOCS[t.id] ? `<div class="doc-chips">${window.DOCS[t.id].map(sec => `<button class="chip" data-docs="${t.id}" data-page="${sec.pages[0].id}">${esc(sec.section)}</button>`).join('')}</div>` : ''}
+              <div class="doc-actions">
+                ${window.DOCS[t.id] ? `<button class="btn primary" data-docs="${t.id}" ${lastPage ? `data-page="${lastPage.id}"` : ''}>${lastPage ? `Continue reading: ${esc(lastPage.title)}` : 'Start reading'}</button>` : ''}
+                ${qs.length ? `<button class="btn" data-qa="${t.id}">Interview questions${knownN ? ` · ${knownN}/${qs.length} known` : ''}</button>` : ''}
+              </div>
+            </div>`;
+          }).join('')}</div>
+          <p class="muted small" style="margin-top:18px">Documentation for more technologies is coming. Every technology also has a course under Technologies.</p>`;
+        $$('[data-docs]').forEach(b => b.onclick = () => go('docs', { trackId: b.dataset.docs, page: b.dataset.page }));
         $$('[data-qa]').forEach(b => b.onclick = () => go('qa', { trackId: b.dataset.qa }));
         return;
       }
