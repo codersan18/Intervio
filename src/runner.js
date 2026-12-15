@@ -57,10 +57,11 @@ window.Runner = (() => {
     return runJS({ ...payload, code: compiled.js });
   }
 
-  /** lang: 'js' | 'ts' | 'py' | 'sql'. payload: {mode:'run'|'test', code, fnName?, tests?} */
+  /** lang: 'js' | 'ts' | 'py' | 'sql' | 'jsx' (compile only, for the React preview). payload: {mode:'run'|'test', code, fnName?, tests?} */
   function run(lang, payload, onStatus) {
     if (lang === 'py') return py.send(payload, onStatus);
     if (lang === 'ts') return runTS(payload, onStatus);
+    if (lang === 'jsx') return ts.send({ code: payload.code, jsx: true }, onStatus);
     if (lang === 'sql') return sql.send({ code: payload.code, setup: window.SQL_SAMPLE_DB }, onStatus);
     return runJS(payload);
   }

@@ -291,7 +291,7 @@ console.log(formatId("ab-7"));`,
 });
 
 addTrack({
-  id: 'react', name: 'React', category: 'frontend', icon: 'Re', color: '#61dafb',
+  id: 'react', name: 'React', category: 'frontend', icon: 'Re', color: '#61dafb', docsLang: 'jsx',
   blurb: 'The most widely used UI library: components, state, hooks and rendering.',
   lessons: [
     {

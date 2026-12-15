@@ -242,7 +242,7 @@
     $$('[data-ttab]').forEach(b => b.addEventListener('click', () => go(b.dataset.ttab, { trackId: track.id })));
   }
   function renderDocBody(body, lang = 'js') {
-    const label = { ts: 'Try it yourself (TypeScript): edit the code, then run it', py: 'Try it yourself (Python): edit the code, then run it' }[lang] || 'Try it yourself: edit the code, then run it';
+    const label = { ts: 'Try it yourself (TypeScript): edit the code, then run it', py: 'Try it yourself (Python): edit the code, then run it', jsx: 'Try it yourself (React): edit the code, then run it to see the result' }[lang] || 'Try it yourself: edit the code, then run it';
     return body.map(part => {
       if (typeof part === 'string') return part;
       if (part.run !== undefined) {
@@ -468,7 +468,7 @@
           <article class="card docs-page lesson-body">
             <div class="muted small">${esc(track.name)} · ${esc(p.section)} · page ${idx + 1} of ${pages.length}</div>
             <h1>${esc(p.title)}</h1>
-            ${renderDocBody(p.body, track.lang)}
+            ${renderDocBody(p.body, track.docsLang || track.lang)}
             <div class="docs-pager">
               ${prev ? `<button class="btn" data-page="${prev.id}">❮ ${esc(prev.title)}</button>` : '<span></span>'}
               ${next ? `<button class="btn primary" data-page="${next.id}">${esc(next.title)} ❯</button>` : `<button class="btn primary" data-ttab="qa">Interview questions ❯</button>`}
@@ -503,6 +503,11 @@
           out.hidden = false;
           out.innerHTML = '<span class="hint">Running…</span>';
           btn.disabled = true;
+          if (track.docsLang === 'jsx') {
+            await window.ReactPreview.run(out, code.innerText, (msg) => { out.innerHTML = `<span class="hint">${esc(msg)}</span>`; });
+            btn.disabled = false;
+            return;
+          }
           const res = await window.Runner.run(['ts', 'py'].includes(track.lang) ? track.lang : 'js', { mode: 'run', code: code.innerText }, (msg) => { out.innerHTML = `<span class="hint">${esc(msg)}</span>`; });
           btn.disabled = false;
           renderRun(out, res);

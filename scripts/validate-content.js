@@ -50,6 +50,46 @@ function typeCheck(code) {
   }).join('; ');
 }
 
+// React documentation examples: compiled like the browser preview (src/react-preview.js + ts-worker), then
+// rendered once with react-dom/server. Render errors and React warnings (missing keys, bad props) fail the check.
+function loadReact() {
+  try { return { React: require('react'), ReactDOM: require('react-dom'), server: require('react-dom/server') }; } catch (_) { return null; }
+}
+const reactLib = loadReact();
+const previewCtx = { window: { addEventListener() {} } };
+vm.createContext(previewCtx);
+vm.runInContext(fs.readFileSync(path.join(root, 'src', 'react-preview.js'), 'utf8'), previewCtx);
+const ReactPreview = previewCtx.window.ReactPreview;
+function runReactDoc(source) {
+  const ts = tsLib;
+  const { code, name } = ReactPreview.prepare(source);
+  if (!name) return { error: 'no App component to render' };
+  const out = ts.transpileModule(code, { reportDiagnostics: true, fileName: 'example.tsx', compilerOptions: {
+    target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React,
+    jsxFactory: '__R.createElement', jsxFragmentFactory: '__R.Fragment' } });
+  const errs = (out.diagnostics || []).filter(d => d.category === ts.DiagnosticCategory.Error);
+  if (errs.length) return { error: 'syntax: ' + errs.map(d => ts.flattenDiagnosticMessageText(d.messageText, ' ')).join('; ') };
+  const logs = [], problems = [];
+  const fmt = (args) => args.map(a => typeof a === 'string' ? a : (a instanceof Error ? a.message : JSON.stringify(a))).join(' ');
+  const fakeConsole = { log: (...a) => logs.push(fmt(a)), info: (...a) => logs.push(fmt(a)), warn: (...a) => problems.push(fmt(a)), error: (...a) => problems.push(fmt(a)) };
+  const modules = { react: reactLib.React, 'react-dom': reactLib.ReactDOM };
+  const req = (m) => { if (!(m in modules)) throw new Error(`cannot import "${m}" in an example`); return modules[m]; };
+  const realConsole = { warn: console.warn, error: console.error };
+  console.warn = fakeConsole.warn; console.error = fakeConsole.error;   // React reports warnings through the global console
+  try {
+    const mod = { exports: {} };
+    new Function('require', 'module', 'exports', 'console', 'const __R = require("react");\n' + out.outputText + `\nmodule.exports.__App = ${name};`)(req, mod, mod.exports, fakeConsole);
+    const html = reactLib.server.renderToString(reactLib.React.createElement(mod.exports.__App));
+    if (problems.length) return { error: 'React warning: ' + problems[0].slice(0, 300) };
+    if (!html.replace(/<!--.*?-->/g, '').trim()) return { error: 'renders nothing' };
+    return { html, logs };
+  } catch (err) {
+    return { error: String(err && err.message || err) };
+  } finally {
+    Object.assign(console, realConsole);
+  }
+}
+
 // SQL: run with CPython's sqlite3, formatting rows exactly like src/workers/sql-worker.js.
 const SQL_RUNNER = `
 import sqlite3, sys
@@ -249,6 +289,7 @@ function runPy(code) {
     if (!docTrack) { fail(`docs for unknown track ${trackId}`); continue; }
     if (docTrack.lang === 'ts' && !tsLib) { console.log(`  - ${trackId} docs skipped (run npm install for TypeScript)`); continue; }
     if (docTrack.lang === 'py' && !python) { console.log(`  - ${trackId} docs skipped (no Python installed)`); continue; }
+    if (docTrack.docsLang === 'jsx' && (!reactLib || !tsLib)) { console.log(`  - ${trackId} docs skipped (run npm install for React and TypeScript)`); continue; }
     const ids = new Set();
     let pages = 0, examples = 0;
     for (const sec of sections) {
@@ -263,6 +304,11 @@ function runPy(code) {
           if (part.run === undefined) { fail(`${trackId}/${p.id}: unknown body part`); continue; }
           examples++;
           let code = part.run;
+          if (docTrack.docsLang === 'jsx') {
+            const r = runReactDoc(code);
+            if (r.error) fail(`${trackId}/${p.id}: example ${r.error}\n${code.slice(0, 120)}`);
+            continue;
+          }
           if (docTrack.lang === 'py') {
             const r = runPyDoc(code);
             if (r.status !== 0) fail(`${trackId}/${p.id}: example errors: ${(r.err || '').trim().split('\n').slice(-3).join(' | ')}\n${code.slice(0, 120)}`);
@@ -284,6 +330,11 @@ function runPy(code) {
     }
     console.log(`  ✓ ${trackId}: ${pages} pages, ${examples} runnable examples`);
   }
+  // The React preview frame's inline scripts are allowed by hash in index.html's Content-Security-Policy.
+  checks++;
+  const cspHashes = require('./update-csp.js').frameHashes();
+  if (!cspHashes.every(h => html.includes(h))) fail('React preview scripts changed: run "npm run csp" to update the CSP hashes in src/index.html');
+  else console.log('  ✓ React preview frame allowed by the Content-Security-Policy');
   console.log('Interview questions');
   for (const [trackId, groups] of Object.entries(win.QA_BANK || {})) {
     const seen = new Set();

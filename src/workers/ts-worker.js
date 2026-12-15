@@ -4,7 +4,7 @@ const TS_URL = 'https://cdn.jsdelivr.net/npm/typescript@5.9.3/lib/typescript.js'
 let loaded = false;
 
 self.onmessage = (e) => {
-  const { type, code } = e.data;
+  const { type, code, jsx } = e.data;
   try {
     if (!loaded) { importScripts(TS_URL); loaded = true; }
   } catch (err) {
@@ -12,7 +12,12 @@ self.onmessage = (e) => {
     return;
   }
   if (type === 'init') { self.postMessage({ ok: true, ready: true }); return; }
-  const out = self.ts.transpileModule(code, {
+  // jsx: React examples. JSX becomes __R.createElement(...) and imports are kept (the preview frame maps them).
+  const out = self.ts.transpileModule(code, jsx ? {
+    reportDiagnostics: true, fileName: 'example.tsx',
+    compilerOptions: { target: self.ts.ScriptTarget.ES2022, module: self.ts.ModuleKind.ESNext, jsx: self.ts.JsxEmit.React,
+      jsxFactory: '__R.createElement', jsxFragmentFactory: '__R.Fragment' },
+  } : {
     reportDiagnostics: true,
     compilerOptions: { target: self.ts.ScriptTarget.ES2022, module: self.ts.ModuleKind.None, strict: true },
   });
@@ -26,7 +31,7 @@ self.onmessage = (e) => {
       }
       return text;
     }).join('\n');
-    self.postMessage({ ok: false, error: 'TypeScript syntax error\n' + msg });
+    self.postMessage({ ok: false, error: (jsx ? 'Syntax error\n' : 'TypeScript syntax error\n') + msg });
     return;
   }
   // Drop the "export {}" / "use strict" noise transpileModule may add.
