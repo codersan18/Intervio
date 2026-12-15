@@ -36,6 +36,7 @@ self.onmessage = async (e) => {
   py.setStdout({ batched: (s) => out.push(s) });
   py.setStderr({ batched: (s) => out.push(s) });
   const ns = py.globals.get('dict')();
+  ns.set('__name__', '__main__');
   try {
     await py.runPythonAsync(code, { globals: ns });
     if (mode === 'run') {

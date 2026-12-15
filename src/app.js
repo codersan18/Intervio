@@ -242,7 +242,7 @@
     $$('[data-ttab]').forEach(b => b.addEventListener('click', () => go(b.dataset.ttab, { trackId: track.id })));
   }
   function renderDocBody(body, lang = 'js') {
-    const label = lang === 'ts' ? 'Try it yourself (TypeScript): edit the code, then run it' : 'Try it yourself: edit the code, then run it';
+    const label = { ts: 'Try it yourself (TypeScript): edit the code, then run it', py: 'Try it yourself (Python): edit the code, then run it' }[lang] || 'Try it yourself: edit the code, then run it';
     return body.map(part => {
       if (typeof part === 'string') return part;
       if (part.run !== undefined) {
@@ -503,14 +503,14 @@
           out.hidden = false;
           out.innerHTML = '<span class="hint">Running…</span>';
           btn.disabled = true;
-          const res = await window.Runner.run(track.lang === 'ts' ? 'ts' : 'js', { mode: 'run', code: code.innerText }, (msg) => { out.innerHTML = `<span class="hint">${esc(msg)}</span>`; });
+          const res = await window.Runner.run(['ts', 'py'].includes(track.lang) ? track.lang : 'js', { mode: 'run', code: code.innerText }, (msg) => { out.innerHTML = `<span class="hint">${esc(msg)}</span>`; });
           btn.disabled = false;
           renderRun(out, res);
         };
         btn.onclick = run;
         code.addEventListener('keydown', (e) => {
           if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
-          if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '  '); }
+          if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, track.lang === 'py' ? '    ' : '  '); }
         });
       });
     },

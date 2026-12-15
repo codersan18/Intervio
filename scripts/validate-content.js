@@ -155,6 +155,17 @@ ${runs}
   return { outputs: r.stdout.split('\u0000').slice(0, items.length).map(o => o.replace(/\\n/g, '\n')) };
 }
 
+const PY_DOC_RUNNER = `
+import ast, asyncio, sys
+code = compile(sys.argv[1], '<exec>', 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+result = eval(code, {'__name__': '__main__'})
+if asyncio.iscoroutine(result):
+    asyncio.run(result)
+`;
+function runPyDoc(code) {
+  const r = spawnSync(python, ['-I', '-X', 'utf8', '-c', PY_DOC_RUNNER, code], { encoding: 'utf8', timeout: 20000 });
+  return { out: r.stdout, err: r.stderr, status: r.status };
+}
 function runPy(code) {
   const r = spawnSync(python, ['-I', '-c', code], { encoding: 'utf8', timeout: 20000 });
   return { out: r.stdout, err: r.stderr, status: r.status };
@@ -237,6 +248,7 @@ function runPy(code) {
     const docTrack = win.TRACKS.find(t => t.id === trackId);
     if (!docTrack) { fail(`docs for unknown track ${trackId}`); continue; }
     if (docTrack.lang === 'ts' && !tsLib) { console.log(`  - ${trackId} docs skipped (run npm install for TypeScript)`); continue; }
+    if (docTrack.lang === 'py' && !python) { console.log(`  - ${trackId} docs skipped (no Python installed)`); continue; }
     const ids = new Set();
     let pages = 0, examples = 0;
     for (const sec of sections) {
@@ -251,6 +263,12 @@ function runPy(code) {
           if (part.run === undefined) { fail(`${trackId}/${p.id}: unknown body part`); continue; }
           examples++;
           let code = part.run;
+          if (docTrack.lang === 'py') {
+            const r = runPyDoc(code);
+            if (r.status !== 0) fail(`${trackId}/${p.id}: example errors: ${(r.err || '').trim().split('\n').slice(-3).join(' | ')}\n${code.slice(0, 120)}`);
+            else if (!normalize(r.out)) fail(`${trackId}/${p.id}: example prints nothing`);
+            continue;
+          }
           if (docTrack.lang === 'ts') {
             const tc = typeCheck(code);
             if (tc) { fail(`${trackId}/${p.id}: type error: ${tc}\n${code.slice(0, 120)}`); continue; }
