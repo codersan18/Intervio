@@ -223,6 +223,7 @@
   }
 
   // ---------------- Documentation & interview questions ----------------
+  let docsArea = 'all';   // remembered filter on the Docs page
   const docPages = (trackId) => (window.DOCS[trackId] || []).flatMap(s => s.pages.map(p => ({ ...p, section: s.section })));
   const qaItems = (trackId) => (window.QA_BANK[trackId] || []).flatMap(g => g.items.map(i => ({ ...i, topic: g.topic })));
   function hashStr(s) {
@@ -383,43 +384,62 @@
     },
 
     docs({ trackId, page } = {}) {
-      const withDocs = window.TRACKS.filter(t => window.DOCS[t.id] || window.QA_BANK[t.id]);
       if (!trackId) {
         const known = Store.data.qaKnown || {};
         const last = Store.data.docsLast || {};
+        const hasDocs = (t) => !!(window.DOCS[t.id] || window.QA_BANK[t.id]);
+        // Technologies with documentation first, then the rest in catalogue order.
+        const all = [...window.TRACKS].sort((a, b) => hasDocs(b) - hasDocs(a));
+        const tabs = [{ id: 'all', name: 'All' }, ...window.CATEGORIES];
+        const tile = (t) => {
+          const cat = window.CATEGORIES.find(c => c.id === t.category);
+          const head = `<div class="doc-tile-head">${badge(t)}<div class="spacer"><b>${esc(t.name)}</b><div class="muted small">${esc(cat ? cat.name : '')}</div></div>`;
+          if (!hasDocs(t)) {
+            return `<div class="card doc-tile soon">${head}<span class="pill">Docs coming soon</span></div>
+              <p class="muted small doc-tile-blurb">${esc(t.blurb)}</p>
+              <div class="doc-tile-actions"><button class="btn sm" data-course="${t.id}">Open course</button></div></div>`;
+          }
+          const pages = docPages(t.id), qs = qaItems(t.id);
+          const examples = pages.reduce((n, p) => n + p.body.filter(b => b && b.run !== undefined).length, 0);
+          const knownN = qs.filter(i => known[qaId(t.id, i)]).length;
+          const lastPage = pages.find(p => p.id === last[t.id]);
+          return `<div class="card doc-tile">${head}<span class="pill ok">Available</span></div>
+            <p class="muted small doc-tile-blurb">${esc(t.blurb)}</p>
+            <div class="doc-tile-stats">
+              <div><b>${pages.length}</b><span>pages</span></div>
+              <div><b>${(window.DOCS[t.id] || []).length}</b><span>sections</span></div>
+              <div><b>${examples}</b><span>examples</span></div>
+              <div><b>${qs.length}</b><span>questions</span></div>
+            </div>
+            ${qs.length ? `<div class="doc-tile-progress"><div class="bar"><div style="width:${(100 * knownN / qs.length).toFixed(1)}%"></div></div><span class="muted small">${knownN}/${qs.length} questions known</span></div>` : ''}
+            <div class="doc-tile-actions">
+              ${window.DOCS[t.id] ? `<button class="btn primary sm" data-docs="${t.id}" ${lastPage ? `data-page="${lastPage.id}"` : ''}>${lastPage ? 'Continue reading' : 'Read the docs'}</button>` : ''}
+              ${qs.length ? `<button class="btn sm" data-qa="${t.id}">Interview questions</button>` : ''}
+            </div>
+            ${lastPage ? `<div class="muted small doc-tile-last">Last read: ${esc(lastPage.title)}</div>` : ''}
+          </div>`;
+        };
+        const docsCount = (id) => all.filter(t => (id === 'all' || t.category === id) && hasDocs(t)).length;
         view.innerHTML = `
           <h1 style="margin-bottom:4px">Documentation &amp; interview questions</h1>
           <p class="muted" style="margin-top:0">Complete reference guides you can read from A to Z, with examples you can edit and run, plus interview questions with model answers.</p>
-          <div class="doc-cards">${withDocs.map(t => {
-            const pages = docPages(t.id), qs = qaItems(t.id);
-            const examples = pages.reduce((n, p) => n + p.body.filter(b => b && b.run !== undefined).length, 0);
-            const knownN = qs.filter(i => known[qaId(t.id, i)]).length;
-            const lastPage = pages.find(p => p.id === last[t.id]);
-            return `
-            <div class="card doc-card">
-              <div class="doc-card-head">
-                ${badge(t, 'lg')}
-                <div class="spacer">
-                  <h2>${esc(t.name)}</h2>
-                  <p class="muted">${esc(t.blurb)}</p>
-                </div>
-              </div>
-              <div class="doc-stats">
-                <div><b>${pages.length}</b><span>pages</span></div>
-                <div><b>${(window.DOCS[t.id] || []).length}</b><span>sections</span></div>
-                <div><b>${examples}</b><span>runnable examples</span></div>
-                <div><b>${qs.length}</b><span>interview questions</span></div>
-              </div>
-              ${window.DOCS[t.id] ? `<div class="doc-chips">${window.DOCS[t.id].map(sec => `<button class="chip" data-docs="${t.id}" data-page="${sec.pages[0].id}">${esc(sec.section)}</button>`).join('')}</div>` : ''}
-              <div class="doc-actions">
-                ${window.DOCS[t.id] ? `<button class="btn primary" data-docs="${t.id}" ${lastPage ? `data-page="${lastPage.id}"` : ''}>${lastPage ? `Continue reading: ${esc(lastPage.title)}` : 'Start reading'}</button>` : ''}
-                ${qs.length ? `<button class="btn" data-qa="${t.id}">Interview questions${knownN ? ` · ${knownN}/${qs.length} known` : ''}</button>` : ''}
-              </div>
-            </div>`;
-          }).join('')}</div>
-          <p class="muted small" style="margin-top:18px">Documentation for more technologies is coming. Every technology also has a course under Technologies.</p>`;
-        $$('[data-docs]').forEach(b => b.onclick = () => go('docs', { trackId: b.dataset.docs, page: b.dataset.page }));
-        $$('[data-qa]').forEach(b => b.onclick = () => go('qa', { trackId: b.dataset.qa }));
+          <div class="toolbar">
+            <div class="tabs">${tabs.map(c => `<button class="tab ${c.id === docsArea ? 'on' : ''}" data-area="${c.id}">${esc(c.name)}${docsCount(c.id) ? ` <span class="tab-count">${docsCount(c.id)}</span>` : ''}</button>`).join('')}</div>
+          </div>
+          <div class="doc-grid" id="doc-grid"></div>`;
+        const draw = () => {
+          const list = all.filter(t => docsArea === 'all' || t.category === docsArea);
+          $('#doc-grid').innerHTML = list.map(tile).join('');
+          $$('#doc-grid [data-docs]').forEach(b => b.onclick = () => go('docs', { trackId: b.dataset.docs, page: b.dataset.page }));
+          $$('#doc-grid [data-qa]').forEach(b => b.onclick = () => go('qa', { trackId: b.dataset.qa }));
+          $$('#doc-grid [data-course]').forEach(b => b.onclick = () => go('track', { trackId: b.dataset.course }));
+        };
+        $$('[data-area]').forEach(b => b.addEventListener('click', () => {
+          docsArea = b.dataset.area;
+          $$('[data-area]').forEach(x => x.classList.toggle('on', x === b));
+          draw();
+        }));
+        draw();
         return;
       }
       const track = window.TRACKS.find(t => t.id === trackId);

@@ -2,7 +2,7 @@
 (() => {
   const KEY = 'intervio:settings:v1';
   const core = window.AICore;
-  const VERSION = '1.7.0';
+  const VERSION = '1.7.1';
 
   const load = () => {
     try { return core.normalize(JSON.parse(localStorage.getItem(KEY) || '{}')); }
