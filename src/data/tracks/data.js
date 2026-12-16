@@ -189,7 +189,7 @@ db.users.updateOne({ name: "Ada" }, { $inc: { logins: 1 }, $push: { skills: "eng
       body: `<p>Model around how the app <b>reads</b> data.</p>
 <ul><li><b>Embed</b> related data that is read together and bounded in size (an order’s line items, a user’s addresses) — one read, atomic updates.</li>
 <li><b>Reference</b> (store ids) when data is large, unbounded, shared or changes independently (a product used by many orders, millions of comments).</li>
-<li>Documents are limited to 16 MB; never let arrays grow without limit.</li></ul>`,
+<li>A BSON document has a 16 MiB size limit. Keep embedded arrays bounded.</li></ul>`,
       codeLang: 'js',
       code: `// Embedded: read an order with its items in one query
 { _id: 1, customerId: 42, items: [{ sku: "B-1", qty: 2, price: 12 }], total: 24 }
@@ -198,7 +198,7 @@ db.users.updateOne({ name: "Ada" }, { $inc: { logins: 1 }, $push: { skills: "eng
 { _id: 9001, postId: 7, author: "Ada", text: "Great post!" }`,
       quiz: [
         Q('When should you embed data?', ['Always', 'When it is read together and bounded in size', 'When it is shared by many documents', 'When it grows forever'], 1, 'Embedding is great for one-to-few relationships.'),
-        Q('What is the maximum size of a single MongoDB document?', ['1 MB', '16 MB', '1 GB', 'Unlimited'], 1, 'Unbounded arrays are an anti-pattern.'),
+        Q('What is the maximum size of a single MongoDB document?', ['1 MiB', '16 MiB', '1 GiB', 'Unlimited'], 1, 'A BSON document has a 16 MiB size limit.'),
         Q('Comments on a viral post (millions) should be…', ['Embedded in the post', 'Stored in a separate collection referencing the post', 'Stored in a string', 'Not stored'], 1, 'Unbounded one-to-many relationships use references.'),
       ],
     },
@@ -216,7 +216,7 @@ db.users.updateOne({ name: "Ada" }, { $inc: { logins: 1 }, $push: { skills: "eng
       quiz: [
         Q('Why put $match first in a pipeline?', ['Required syntax', 'It reduces documents early and can use indexes', 'It sorts results', 'It joins collections'], 1, 'Less data flows through later stages.'),
         Q('Which stage performs a join with another collection?', ['$unwind', '$lookup', '$group', '$merge'], 1, '$lookup is a left outer join.'),
-        Q('What makes a good shard key?', ['A boolean field', 'High cardinality and evenly distributed writes', 'A constantly increasing timestamp only', 'The _id of a single customer'], 1, 'Monotonic keys send all inserts to one shard.'),
+        Q('What makes a good shard key?', ['A boolean field', 'High cardinality and evenly distributed writes', 'A constantly increasing timestamp only', 'The _id of a single customer'], 1, 'Range-sharding an increasing key can concentrate new writes on one shard.'),
       ],
     },
   ],
@@ -224,7 +224,7 @@ db.users.updateOne({ name: "Ada" }, { $inc: { logins: 1 }, $push: { skills: "eng
     topics: 'MongoDB documents and BSON, CRUD and update operators, schema design (embedding vs referencing), indexes, the aggregation pipeline, transactions, replica sets, sharding and shard keys, and when to choose MongoDB over a relational database',
     questions: [
       IQ('When would you choose MongoDB over a relational database?', 'flexib|schema;document|json;scale|horizontal|shard;transaction|relation|join', 'For flexible or evolving schemas, document-shaped data read as a unit, and horizontal scaling needs. Prefer relational databases for highly relational data, complex joins and strict multi-table transactions.'),
-      IQ('How do you decide between embedding and referencing?', 'embed;reference;read together|access pattern;bounded|unbounded|16', 'Embed data that is read together and bounded (one-to-few); reference data that is large, unbounded, shared or updated independently. Design around the application’s access patterns and the 16 MB document limit.'),
+      IQ('How do you decide between embedding and referencing?', 'embed;reference;read together|access pattern;bounded|unbounded|16', 'Embed bounded data read together. Reference data that is large, unbounded, shared or updated independently. Design around access patterns and the 16 MiB BSON document limit.'),
       IQ('Explain the aggregation pipeline.', 'stage;\\$match|match;\\$group|group;\\$lookup|lookup|\\$project', 'Documents pass through ordered stages such as $match, $group, $sort, $project, $lookup and $unwind, each transforming the stream. Filter early with $match to use indexes and reduce work.'),
       IQ('What is a replica set?', 'primary;secondar;failover|election;read|durab', 'A group of mongod nodes with one primary taking writes and secondaries replicating its oplog. If the primary fails, an election promotes a secondary (automatic failover); secondaries can serve reads.'),
       IQ('How does sharding work and what makes a good shard key?', 'shard key;cardinality;distribut|even|hot;chunk|mongos|router', 'Data is split into chunks by shard key across shards, with mongos routing queries. A good key has high cardinality, spreads writes evenly (avoid monotonically increasing keys) and matches common query filters.'),
