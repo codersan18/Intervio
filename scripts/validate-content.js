@@ -100,7 +100,15 @@ db = sqlite3.connect(':memory:')
 db.executescript(sys.argv[1])
 cur = db.cursor()
 rows = []
-for stmt in [s for s in sys.argv[2].split(';') if s.strip()]:
+def statements(script):
+    start = 0
+    for end, char in enumerate(script, 1):
+        if char == ';' and sqlite3.complete_statement(script[start:end]):
+            yield script[start:end]
+            start = end
+    if script[start:].strip():
+        yield script[start:]
+for stmt in statements(sys.argv[2]):
     cur.execute(stmt)
     if cur.description: rows = cur.fetchall()
 def cell(v):
@@ -291,7 +299,7 @@ function runPy(code) {
     const docTrack = win.TRACKS.find(t => t.id === trackId);
     if (!docTrack) { fail(`docs for unknown track ${trackId}`); continue; }
     if (docTrack.lang === 'ts' && !tsLib) { console.log(`  - ${trackId} docs skipped (run npm install for TypeScript)`); continue; }
-    if (docTrack.lang === 'py' && !python) { console.log(`  - ${trackId} docs skipped (no Python installed)`); continue; }
+    if (['py', 'sql'].includes(docTrack.lang) && !python) { console.log(`  - ${trackId} docs skipped (no Python installed)`); continue; }
     if (docTrack.docsLang === 'jsx' && (!reactLib || !tsLib)) { console.log(`  - ${trackId} docs skipped (run npm install for React and TypeScript)`); continue; }
     const ids = new Set();
     let pages = 0, examples = 0;
@@ -327,6 +335,12 @@ function runPy(code) {
             const r = runPyDoc(code);
             if (r.status !== 0) fail(`${trackId}/${p.id}: example errors: ${(r.err || '').trim().split('\n').slice(-3).join(' | ')}\n${code.slice(0, 120)}`);
             else if (!normalize(r.out)) fail(`${trackId}/${p.id}: example prints nothing`);
+            continue;
+          }
+          if (docTrack.lang === 'sql') {
+            const r = runSql(code);
+            if (r.status !== 0) fail(`${trackId}/${p.id}: example errors: ${(r.err || '').trim()}\n${code.slice(0, 120)}`);
+            else if (!normalize(r.out)) fail(`${trackId}/${p.id}: example returns no rows`);
             continue;
           }
           if (docTrack.lang === 'ts') {

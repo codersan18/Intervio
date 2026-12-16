@@ -513,7 +513,7 @@
             btn.disabled = false;
             return;
           }
-          const runLang = track.docsLang === 'node' ? 'node' : ['ts', 'py'].includes(track.lang) ? track.lang : 'js';
+          const runLang = track.docsLang || track.lang || 'js';
           const res = await window.Runner.run(runLang, { mode: 'run', code: code.innerText }, (msg) => { out.innerHTML = `<span class="hint">${esc(msg)}</span>`; });
           btn.disabled = false;
           renderRun(out, res);
