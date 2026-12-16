@@ -154,7 +154,7 @@ addTrack({
 <li>Data inside a container is lost when it is removed — use <b>volumes</b> for persistence.</li></ul>`,
       codeLang: 'bash',
       code: `docker pull postgres:17
-docker run -d --name db -e POSTGRES_PASSWORD=dev -p 5432:5432 -v pgdata:/var/lib/postgresql/data postgres:17
+docker run -d --name db -e POSTGRES_PASSWORD=dev -p 127.0.0.1:5432:5432 -v pgdata:/var/lib/postgresql/data postgres:17
 docker ps
 docker logs -f db
 docker exec -it db psql -U postgres`,
@@ -167,7 +167,7 @@ docker exec -it db psql -U postgres`,
     {
       id: 'docker-dockerfile', title: 'Writing a good Dockerfile',
       body: `<p>A <b>Dockerfile</b> describes how to build an image. Best practices:</p>
-<ul><li>Use small, pinned base images (<code>node:22-alpine</code>, distroless).</li>
+<ul><li>Choose a small base image with an explicit version tag, such as <code>node:22-alpine</code>. Pin a tested digest when exact reproducibility matters.</li>
 <li>Order instructions for <b>layer caching</b>: copy dependency files and install first, then copy source code.</li>
 <li><b>Multi-stage builds</b>: build in one stage, copy only the output into a small runtime image.</li>
 <li>Run as a non-root <code>USER</code>, add a <code>.dockerignore</code>, never bake secrets into images.</li></ul>`,
