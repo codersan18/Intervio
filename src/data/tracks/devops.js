@@ -8,7 +8,7 @@ addTrack({
       body: `<p>Git tracks snapshots of your project. Files move through three areas: the <b>working directory</b> (your edits), the <b>staging area</b> (what goes into the next commit, via <code>git add</code>) and the <b>repository</b> (history, via <code>git commit</code>).</p>
 <ul><li><code>git status</code> shows what changed; <code>git diff</code> shows how; <code>git log --oneline</code> shows history.</li>
 <li>Write clear commit messages: a short imperative summary ("Add login rate limit").</li>
-<li><code>.gitignore</code> keeps build output and secrets out of the repo.</li></ul>`,
+<li><code>.gitignore</code> keeps matching untracked paths out of normal staging. Keep secrets out of commits and rotate any credentials that were exposed.</li></ul>`,
       codeLang: 'bash',
       code: `git init
 git add src/app.js            # stage a file
@@ -34,11 +34,11 @@ git push -u origin main`,
 git fetch origin
 git rebase origin/main        # replay my commits on latest main
 # fix conflicts → git add <file> → git rebase --continue
-git push --force-with-lease   # safe force push for my own branch`,
+git push --force-with-lease   # only for an agreed rewrite of your feature branch`,
       quiz: [
         Q('Main difference between merge and rebase?', ['None', 'Merge preserves history with a merge commit; rebase rewrites commits onto a new base for a linear history', 'Rebase deletes branches', 'Merge only works locally'], 1, 'Both integrate changes; they differ in the resulting history.'),
         Q('When should you avoid rebasing?', ['On your own local branch', 'On shared commits others have pulled', 'Before opening a PR', 'Never'], 1, 'Rewriting shared history breaks collaborators.'),
-        Q('Why --force-with-lease instead of --force?', ['It is faster', 'It refuses to overwrite remote work you have not seen', 'It skips hooks', 'It merges automatically'], 1, 'A safer force push.'),
+        Q('What does --force-with-lease check before overwriting a remote branch?', ['The hook runtime', 'Whether the branch still points to an expected commit', 'The commit message length', 'Whether Git can merge automatically'], 1, 'Use an explicit expected commit when a background fetch could change your remote-tracking reference.'),
       ],
     },
     {
