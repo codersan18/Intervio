@@ -34,28 +34,35 @@ window.Runner = (() => {
   }
 
   // A lazily started worker that stays warm between runs.
-  function warmWorker(file, loadingText) {
+  function warmWorker(file, loadingText, init = {}) {
     let worker = null, ready = null;
+    let pending = Promise.resolve();
     const reset = () => { if (worker) worker.terminate(); worker = null; ready = null; };
     const ensure = (onStatus) => {
       if (ready) return ready;
       worker = new Worker(file);
       onStatus && onStatus(loadingText);
-      ready = once(worker, { type: 'init' }, LOAD_TIMEOUT, reset).then((r) => {
+      ready = once(worker, { type: 'init', ...init }, LOAD_TIMEOUT, reset).then((r) => {
         if (!r.ok) { reset(); throw new Error(r.error); }
         return true;
       });
       return ready;
     };
-    const send = async (payload, onStatus) => {
-      try { await ensure(onStatus); } catch (err) { return { ok: false, error: String(err.message || err) }; }
-      onStatus && onStatus('Running…');
-      return once(worker, payload, RUN_TIMEOUT, reset);
+    const send = (payload, onStatus) => {
+      // Keep each response paired with its request when examples are run in succession.
+      const result = pending.then(async () => {
+        try { await ensure(onStatus); } catch (err) { return { ok: false, error: String(err.message || err) }; }
+        onStatus && onStatus('Running…');
+        return once(worker, payload, RUN_TIMEOUT, reset);
+      });
+      pending = result.catch(() => {});
+      return result;
     };
     return { ensure, send };
   }
 
   const py = warmWorker('workers/py-worker.js', 'Loading Python runtime (first run downloads ~10 MB)…');
+  const pandas = warmWorker('workers/py-worker.js', 'Loading Python and pandas…', { packages: ['pandas'] });
   const ts = warmWorker('workers/ts-worker.js', 'Loading TypeScript compiler (first run downloads ~3 MB)…');
   const sql = warmWorker('workers/sql-worker.js', 'Loading SQL engine…');
 
@@ -65,9 +72,10 @@ window.Runner = (() => {
     return runJS({ ...payload, code: compiled.js });
   }
 
-  /** lang: 'js' | 'ts' | 'py' | 'sql' | 'node' | 'jsx' | 'ng' (jsx/ng: compile only, for the React/Angular previews). payload: {mode:'run'|'test', code, fnName?, tests?} */
+  /** lang: 'js' | 'ts' | 'py' | 'pandas' | 'sql' | 'node' | 'jsx' | 'ng' (jsx/ng: compile only, for the React/Angular previews). payload: {mode:'run'|'test', code, fnName?, tests?} */
   function run(lang, payload, onStatus) {
     if (lang === 'py') return py.send(payload, onStatus);
+    if (lang === 'pandas') return pandas.send(payload, onStatus);
     if (lang === 'ts') return runTS(payload, onStatus);
     if (lang === 'jsx') return ts.send({ code: payload.code, jsx: true }, onStatus);
     if (lang === 'ng') return ts.send({ code: payload.code, ng: true }, onStatus);

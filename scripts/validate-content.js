@@ -295,11 +295,13 @@ function runPy(code) {
   }
 
   console.log('Documentation');
+  const hasPandas = python && runPy("from importlib.util import find_spec; raise SystemExit(find_spec('pandas') is None)").status === 0;
   for (const [trackId, sections] of Object.entries(win.DOCS || {})) {
     const docTrack = win.TRACKS.find(t => t.id === trackId);
     if (!docTrack) { fail(`docs for unknown track ${trackId}`); continue; }
     if (docTrack.lang === 'ts' && !tsLib) { console.log(`  - ${trackId} docs skipped (run npm install for TypeScript)`); continue; }
     if (['py', 'sql'].includes(docTrack.lang) && !python) { console.log(`  - ${trackId} docs skipped (no Python installed)`); continue; }
+    if (docTrack.docsLang === 'pandas' && !hasPandas) { console.log(`  - ${trackId} docs skipped (install pandas with python -m pip install pandas==2.2.3)`); continue; }
     if (docTrack.docsLang === 'jsx' && (!reactLib || !tsLib)) { console.log(`  - ${trackId} docs skipped (run npm install for React and TypeScript)`); continue; }
     const ids = new Set();
     let pages = 0, examples = 0;

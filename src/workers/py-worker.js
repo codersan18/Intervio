@@ -2,11 +2,11 @@
 const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
 let pyodidePromise = null;
 
-function load() {
+function load(packages) {
   if (!pyodidePromise) {
     pyodidePromise = (async () => {
       importScripts(PYODIDE_URL + 'pyodide.js');
-      return await self.loadPyodide({ indexURL: PYODIDE_URL });
+      return await self.loadPyodide({ indexURL: PYODIDE_URL, packages });
     })();
     pyodidePromise.catch(() => { pyodidePromise = null; });
   }
@@ -22,10 +22,10 @@ function shortError(err) {
 }
 
 self.onmessage = async (e) => {
-  const { type, mode, code, fnName, tests } = e.data;
+  const { type, mode, code, fnName, tests, packages = [] } = e.data;
   let py;
   try {
-    py = await load();
+    py = await load(packages);
   } catch (err) {
     self.postMessage({ ok: false, error: 'Could not load the Python runtime. An internet connection is needed the first time you run Python.\n' + err });
     return;

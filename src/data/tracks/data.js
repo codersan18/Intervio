@@ -234,7 +234,7 @@ db.users.updateOne({ name: "Ada" }, { $inc: { logins: 1 }, $push: { skills: "eng
 });
 
 addTrack({
-  id: 'pandas', name: 'Python for Data (pandas)', category: 'data', icon: 'pd', color: '#e70488',
+  id: 'pandas', name: 'Python for Data (pandas)', category: 'data', icon: 'pd', color: '#e70488', lang: 'py', docsLang: 'pandas',
   blurb: 'Clean, analyse and summarise data with pandas — the core tool for analysts and data scientists.',
   lessons: [
     {
