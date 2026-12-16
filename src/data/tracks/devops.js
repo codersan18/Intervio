@@ -82,7 +82,7 @@ addTrack({
       code: `ls -la /var/log
 chmod 640 app.conf        # owner rw, group r, others none
 chown deploy:www app.conf
-find . -name "*.log" -mtime +7 -delete   # delete logs older than 7 days`,
+find . -type f -name "*.log" -mtime +7 -print   # preview matching older logs`,
       quiz: [
         Q('What permissions does chmod 755 give?', ['Everyone full access', 'Owner rwx, group r-x, others r-x', 'Owner rw only', 'Nobody can execute'], 1, '7 = 4+2+1, 5 = 4+1.'),
         Q('Which command shows hidden files with details?', ['ls', 'ls -la', 'dir', 'cat -a'], 1, '-a includes dotfiles, -l the long format.'),
@@ -110,7 +110,7 @@ curl -s -o /dev/null -w "%{http_code}\\n" http://localhost:8080/health`,
       id: 'linux-bash', title: 'Pipes & shell scripting',
       body: `<p>Unix tools do one thing well and combine with <b>pipes</b> (<code>|</code>). Redirect output with <code>&gt;</code> (overwrite), <code>&gt;&gt;</code> (append), <code>2&gt;</code> (errors).</p>
 <p>Text power tools: <code>grep</code>, <code>sort</code>, <code>uniq -c</code>, <code>wc -l</code>, <code>cut</code>, <code>awk</code>, <code>sed</code>, <code>xargs</code>.</p>
-<p>Scripts start with <code>#!/usr/bin/env bash</code> and <code>set -euo pipefail</code> (stop on errors and unset variables). Always quote variables: <code>"$file"</code>.</p>`,
+<p>Use <code>#!/usr/bin/env bash</code> for an executable Bash script. <code>set -euo pipefail</code> changes how Bash handles failed commands, unset variables and pipelines. Error handling still depends on context. Quote variables such as <code>"$file"</code> when an expansion should be one argument.</p>`,
       codeLang: 'bash',
       code: `#!/usr/bin/env bash
 set -euo pipefail
@@ -122,7 +122,7 @@ for file in ./backups/*.sql; do
   gzip "$file"
 done`,
       quiz: [
-        Q('What does set -e do in a script?', ['Enables echo', 'Exits when a command fails', 'Sets env vars', 'Runs in the background'], 1, 'Combined with -u and -o pipefail for safer scripts.'),
+        Q('What does set -e generally do in a Bash script?', ['Enables echo', 'Exits on unhandled command failures, subject to exceptions', 'Sets env vars', 'Runs in the background'], 1, 'Bash has exceptions for contexts such as if tests. Check important or expected failures explicitly.'),
         Q('How do you count unique lines with their frequency?', ['uniq', 'sort | uniq -c', 'wc -l', 'grep -c'], 1, 'uniq only collapses adjacent duplicates, so sort first.'),
         Q('Why quote "$file"?', ['Style only', 'So names with spaces or special characters are handled as one argument', 'Required for numbers', 'To make it read-only'], 1, 'Unquoted variables are split on spaces.'),
       ],
