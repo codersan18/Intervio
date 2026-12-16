@@ -277,7 +277,7 @@ spec:
       id: 'k8s-config', title: 'Config, secrets, probes & resources',
       body: `<ul><li><b>ConfigMap</b> and <b>Secret</b> inject configuration as env vars or files (Secrets are only base64 by default — enable encryption at rest / use an external secrets manager).</li>
 <li><b>Probes</b>: <i>liveness</i> restarts a stuck container; <i>readiness</i> removes a pod from Service traffic until it is ready; <i>startup</i> for slow starters.</li>
-<li><b>Requests</b> (for scheduling) and <b>limits</b> (caps) on CPU and memory. Exceeding a memory limit gets the container <code>OOMKilled</code>.</li>
+<li>The scheduler accounts for CPU and memory <b>requests</b>. CPU <b>limits</b> can throttle a container. Memory limits can lead to an <code>OOMKilled</code> termination under memory pressure.</li>
 <li><b>HorizontalPodAutoscaler</b> scales replicas on CPU or custom metrics.</li></ul>`,
       codeLang: 'yaml',
       code: `containers:
@@ -291,7 +291,7 @@ spec:
     livenessProbe:  { httpGet: { path: /health, port: 3000 }, initialDelaySeconds: 10 }`,
       quiz: [
         Q('What does a failing readiness probe do?', ['Restarts the container', 'Stops sending Service traffic to that pod', 'Deletes the Deployment', 'Nothing'], 1, 'Liveness failures restart; readiness failures remove from load balancing.'),
-        Q('What happens when a container exceeds its memory limit?', ['It slows down', 'It is OOMKilled and restarted', 'It gets more memory', 'The node reboots'], 1, 'CPU over the limit is throttled; memory over the limit is killed.'),
+        Q('What can happen when a container exceeds its memory limit?', ['It always slows down', 'The kernel can OOM-kill it', 'The limit automatically increases', 'The node always reboots'], 1, 'An OOM kill can terminate the container. Its restart policy determines whether Kubernetes restarts it.'),
         Q('Are Kubernetes Secrets encrypted by default?', ['Yes, strongly', 'No — only base64-encoded unless encryption at rest is configured', 'Only in Minikube', 'They are hashed'], 1, 'Restrict access with RBAC and enable encryption.'),
       ],
     },
@@ -319,7 +319,7 @@ kubectl port-forward svc/api 8080:80 -n shop`,
       IQ('What is the difference between a Deployment and a StatefulSet?', 'stateless;stateful|database;stable|identity|name;volume|storage', 'Deployments manage interchangeable stateless pods. StatefulSets give pods stable names, ordered startup and their own persistent volumes — for databases and clustered stateful apps.'),
       IQ('What are liveness and readiness probes?', 'liveness|restart;readiness|traffic;health|endpoint;startup', 'Liveness probes detect a stuck container and restart it; readiness probes decide whether a pod receives Service traffic; startup probes protect slow-starting apps from early liveness failures.'),
       IQ('A pod is stuck in CrashLoopBackOff. How do you debug it?', 'logs|previous;describe|events;config|env|secret;oom|exit code|probe', 'Use kubectl logs --previous and kubectl describe for events and exit codes, check config/env/secrets, image and command, probe settings and resource limits (OOMKilled), and reproduce locally if needed.'),
-      IQ('Explain resource requests and limits.', 'request|schedul;limit|cap;cpu|throttl;memory|oom', 'Requests are what the scheduler reserves to place a pod; limits are the maximum. Exceeding a CPU limit throttles; exceeding a memory limit gets the container OOMKilled.'),
+      IQ('Explain resource requests and limits.', 'request|schedul;limit|cap;cpu|throttl;memory|oom', 'The scheduler accounts for requests when placing a Pod. A CPU limit can cause throttling, and a memory limit can cause an out-of-memory kill under pressure.'),
       IQ('How do Services and Ingress expose applications?', 'clusterip;nodeport|loadbalancer;ingress|http|host|path;selector|label', 'Services select pods by label and give a stable endpoint: ClusterIP (internal), NodePort, or LoadBalancer (cloud LB). Ingress (with an ingress controller) routes external HTTP(S) by host and path to Services, with TLS.'),
     ],
   },
