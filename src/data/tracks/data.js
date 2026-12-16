@@ -97,7 +97,7 @@ addTrack({
     {
       id: 'pg-indexes', title: 'Indexes & query plans',
       body: `<p>An <b>index</b> is a separate structure (usually a <b>B-tree</b>) that lets the database find rows without scanning the whole table. It speeds up reads but costs storage and slows writes.</p>
-<ul><li>Index columns used in <code>WHERE</code>, <code>JOIN</code> and <code>ORDER BY</code>. A <b>composite index</b> on (a, b) helps queries filtering on a, or a and b — not b alone.</li>
+<ul><li>Choose indexes for recurring <code>WHERE</code>, <code>JOIN</code> and <code>ORDER BY</code> patterns. A <b>composite B-tree index</b> on (a, b) is usually most efficient when the query constrains its leading column, a.</li>
 <li>Other types: <b>GIN</b> (JSONB, arrays, full-text), <b>GiST</b> (geo), <b>BRIN</b> (huge append-only tables), partial and expression indexes.</li>
 <li><code>EXPLAIN ANALYZE</code> shows the actual plan: look for <i>Seq Scan</i> on big tables and estimated vs actual row counts.</li></ul>`,
       codeLang: 'sql',
@@ -107,7 +107,7 @@ EXPLAIN ANALYZE
 SELECT * FROM orders WHERE customer_id = 42 ORDER BY created_at DESC LIMIT 10;
 -- Index Scan using idx_orders_customer_date ... (actual time=0.03..0.05 rows=10)`,
       quiz: [
-        Q('A composite index on (last_name, first_name) helps which query most?', ["WHERE first_name = 'Ada'", "WHERE last_name = 'Lovelace'", "WHERE email = 'x'", 'None of them'], 1, 'Indexes are used left-to-right: the leading column must be in the filter.'),
+        Q('A composite index on (last_name, first_name) helps which query most?', ["WHERE first_name = 'Ada'", "WHERE last_name = 'Lovelace'", "WHERE email = 'x'", 'None of them'], 1, 'A filter on the leading column usually narrows the part of the index PostgreSQL needs to scan.'),
         Q('What is a downside of adding many indexes?', ['Slower SELECTs', 'Slower INSERT/UPDATE/DELETE and more storage', 'Data loss', 'No downside'], 1, 'Every write must update every index.'),
         Q('Which index type suits querying inside JSONB documents?', ['B-tree', 'GIN', 'Hash', 'BRIN'], 1, 'GIN indexes keys/values inside JSONB, arrays and text vectors.'),
       ],
@@ -115,7 +115,7 @@ SELECT * FROM orders WHERE customer_id = 42 ORDER BY created_at DESC LIMIT 10;
     {
       id: 'pg-transactions', title: 'Transactions, ACID & isolation levels',
       body: `<p>A <b>transaction</b> groups statements into one all-or-nothing unit (<code>BEGIN … COMMIT</code> / <code>ROLLBACK</code>). <b>ACID</b>: Atomicity, Consistency, Isolation, Durability.</p>
-<p>PostgreSQL uses <b>MVCC</b>: writers create new row versions instead of overwriting, so readers never block writers. <code>VACUUM</code> cleans old versions.</p>
+<p>PostgreSQL uses <b>MVCC</b>: updates create new row versions while ordinary reads can see the versions visible to their snapshot. Locking reads and some commands still acquire conflicting locks. <code>VACUUM</code> reclaims versions that are no longer needed.</p>
 <p>Isolation levels: <b>Read Committed</b> (default — each statement sees committed data), <b>Repeatable Read</b> (a snapshot for the whole transaction), <b>Serializable</b> (as if transactions ran one at a time; may need retries). Use <code>SELECT … FOR UPDATE</code> to lock rows you will change.</p>`,
       codeLang: 'sql',
       code: `BEGIN;
