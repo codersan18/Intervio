@@ -400,7 +400,7 @@
               <div class="doc-tile-actions"><button class="btn sm" data-course="${t.id}">Open course</button></div></div>`;
           }
           const pages = docPages(t.id), qs = qaItems(t.id);
-          const examples = pages.reduce((n, p) => n + p.body.filter(b => b && b.run !== undefined).length, 0);
+          const examples = pages.reduce((n, p) => n + p.body.filter(b => b.run !== undefined || b.code !== undefined).length, 0);
           const knownN = qs.filter(i => known[qaId(t.id, i)]).length;
           const lastPage = pages.find(p => p.id === last[t.id]);
           return `<div class="card doc-tile">${head}<span class="pill ok">Available</span></div>
@@ -422,7 +422,7 @@
         const docsCount = (id) => all.filter(t => (id === 'all' || t.category === id) && hasDocs(t)).length;
         view.innerHTML = `
           <h1 style="margin-bottom:4px">Documentation &amp; interview questions</h1>
-          <p class="muted" style="margin-top:0">Complete reference guides you can read from A to Z, with examples you can edit and run, plus interview questions with model answers.</p>
+          <p class="muted" style="margin-top:0">Reference guides with code examples and interview questions with model answers.</p>
           <div class="toolbar">
             <div class="tabs">${tabs.map(c => `<button class="tab ${c.id === docsArea ? 'on' : ''}" data-area="${c.id}">${esc(c.name)}${docsCount(c.id) ? ` <span class="tab-count">${docsCount(c.id)}</span>` : ''}</button>`).join('')}</div>
           </div>
