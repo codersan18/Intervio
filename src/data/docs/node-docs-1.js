@@ -190,18 +190,19 @@ addDocs('nodejs', 'Node.js Core', [
 const fs = require('fs');
 
 console.log('1. synchronous code runs first');
-setTimeout(() => console.log('6. setTimeout (timers phase)'), 0);
 Promise.resolve().then(() => console.log('4. promise (microtask)'));
 process.nextTick(() => console.log('3. process.nextTick (before promises)'));
 queueMicrotask(() => console.log('5. queueMicrotask (microtask)'));
 console.log('2. still synchronous');
 
-fs.readFile(__filename, () => {
-  // Inside an I/O callback, setImmediate always runs before a 0 ms timer
-  setTimeout(() => console.log('8. timeout scheduled in I/O'), 0);
-  setImmediate(() => console.log('7. immediate scheduled in I/O'));
-});`),
-      `<div class="note">In the main script, the order of <code>setTimeout(fn, 0)</code> and <code>setImmediate</code> is not guaranteed in Node (it depends on timing); inside an I/O callback, <code>setImmediate</code> always runs first. Don't block the loop with long synchronous work: every other request waits.</div>`,
+setTimeout(() => {
+  console.log('6. setTimeout (timers phase)');
+  fs.readFile(__filename, () => {
+    setTimeout(() => console.log('8. timeout scheduled in I/O'), 0);
+    setImmediate(() => console.log('7. immediate scheduled in I/O'));
+  });
+}, 0);`),
+      `<div class="note">This example starts the file read from the first timer so the output is repeatable. Scheduling <code>setTimeout(fn, 0)</code> and <code>setImmediate</code> together in the main script can produce either order. Inside an I/O callback, the immediate runs first. Long synchronous work keeps other requests waiting.</div>`,
     ],
   },
   {
