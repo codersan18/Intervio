@@ -6,7 +6,19 @@ function load(packages) {
   if (!pyodidePromise) {
     pyodidePromise = (async () => {
       importScripts(PYODIDE_URL + 'pyodide.js');
-      return await self.loadPyodide({ indexURL: PYODIDE_URL, packages });
+      const py = await self.loadPyodide({ indexURL: PYODIDE_URL, packages });
+      if (packages.includes('pandas')) {
+        py.runPython(`
+import warnings
+with warnings.catch_warnings():
+    warnings.filterwarnings(
+        "ignore", message=r"\\s*Pyarrow will become a required dependency of pandas",
+        category=DeprecationWarning,
+    )
+    import pandas
+`);
+      }
+      return py;
     })();
     pyodidePromise.catch(() => { pyodidePromise = null; });
   }
