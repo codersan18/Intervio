@@ -456,7 +456,7 @@ jobs:
     {
       id: 'cicd-observability', title: 'DevSecOps & observability',
       body: `<p>Build security into the pipeline (<b>DevSecOps</b>): dependency scanning (Dependabot, npm audit), static analysis (SAST), secret scanning, container image scanning, and signed artefacts. Secrets come from the CI secret store, never the repo.</p>
-<p>After deploying, <b>observability</b> tells you whether it works: <b>metrics</b> (Prometheus, CloudWatch), <b>logs</b> (structured JSON, ELK/Loki), <b>traces</b> (OpenTelemetry). Alert on user-facing symptoms (error rate, latency) tied to <b>SLOs</b>, and track DORA metrics: deployment frequency, lead time, change failure rate, time to restore.</p>`,
+<p>After deploying, use metrics, logs and traces to understand how the release is behaving. Alert on user-facing symptoms tied to service-level objectives. DORA's current five metrics are change lead time, deployment frequency, failed deployment recovery time, change fail rate and deployment rework rate.</p>`,
       codeLang: 'yaml',
       code: `- name: Scan dependencies
   run: npm audit --audit-level=high
@@ -469,7 +469,7 @@ jobs:
       quiz: [
         Q('What are the three pillars of observability?', ['CPU, RAM, disk', 'Metrics, logs and traces', 'Build, test, deploy', 'Dev, QA, prod'], 1, 'Together they explain what happened and why.'),
         Q('Where should deployment credentials live?', ['In the workflow YAML', 'In the CI system’s encrypted secrets store', 'In the README', 'In the Docker image'], 1, 'They are injected at runtime and masked in logs.'),
-        Q('Which is a DORA metric?', ['Lines of code', 'Change failure rate', 'Number of meetings', 'Test count'], 1, 'Others: deployment frequency, lead time, time to restore.'),
+        Q('Which is a DORA metric?', ['Lines of code', 'Deployment frequency', 'Number of meetings', 'Test count'], 1, 'DORA also tracks change lead time, failed deployment recovery time, change fail rate and deployment rework rate.'),
       ],
     },
   ],
@@ -481,7 +481,7 @@ jobs:
       IQ('How do you handle database migrations in continuous deployment?', 'backward compatib|compatible;expand|contract;migration tool|flyway|liquibase;rollback|separate', 'Make migrations backward compatible using expand-and-contract: add new columns/tables first, deploy code that works with both, backfill, then remove old structures later. Version migrations with tools like Flyway/Liquibase and run them as a pipeline step.'),
       IQ('How do you manage secrets in CI/CD?', 'secret store|secrets manager|vault|key vault;never commit|repo;inject|environment;rotat|least privilege|oidc', 'Keep secrets out of the repo, store them in the CI secret store or a vault, inject them at runtime, mask them in logs, scope them per environment with least privilege, rotate them and prefer short-lived OIDC credentials to cloud providers.'),
       IQ('What would you monitor after a deployment?', 'error rate|errors;latency;throughput|traffic;saturation|cpu|memory;log|trace|alert|slo', 'The golden signals — latency, traffic, errors and saturation — plus business metrics, logs and traces, compared to the previous version, with SLO-based alerts that trigger rollback.'),
-      IQ('What are DORA metrics?', 'deployment frequency;lead time;change failure;restore|recover|mttr', 'Four measures of delivery performance: deployment frequency, lead time for changes, change failure rate and time to restore service.'),
+      IQ('What are DORA metrics?', 'deployment frequency;lead time;change fail;recover;rework', 'The five measures are change lead time, deployment frequency, failed deployment recovery time, change fail rate and deployment rework rate.'),
     ],
   },
 });
