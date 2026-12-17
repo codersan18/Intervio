@@ -264,6 +264,8 @@
 
   // ---------------- Views ----------------
   const allLessons = () => window.TRACKS.flatMap(t => t.lessons.map(l => ({ ...l, track: t })));
+  const practiceBanks = { algorithms: window.PROBLEMS, html: window.HTML_PROBLEMS };
+  const allProblems = Object.values(practiceBanks).flat();
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };
   function lessonKind(l, track) {
     const q = (l.quiz || []).length;
@@ -306,7 +308,7 @@
       const avg = scored.length ? Math.round(scored.reduce((a, i) => a + i.report.overall, 0) / scored.length) : null;
       const lastTrack = window.TRACKS.find(t => t.id === d.lastTrack);
       const next = (lastTrack && lastTrack.lessons.map(l => ({ ...l, track: lastTrack })).find(l => !d.lessons[l.id])) || lessons.find(l => !d.lessons[l.id]);
-      const nextProblem = window.PROBLEMS.find(p => !d.solved[p.id]);
+      const nextProblem = allProblems.find(p => !d.solved[p.id]);
       const u = window.Cloud.user;
 
       view.innerHTML = `
@@ -319,7 +321,7 @@
         </div>`}
         <div class="grid cols-4" style="margin-bottom:18px">
           <div class="card stat"><div class="lbl">Lessons completed</div><div class="num">${doneLessons}<span class="muted small"> / ${lessons.length}</span></div></div>
-          <div class="card stat"><div class="lbl">Problems solved</div><div class="num">${solved}<span class="muted small"> / ${window.PROBLEMS.length}</span></div></div>
+          <div class="card stat"><div class="lbl">Problems solved</div><div class="num">${solved}<span class="muted small"> / ${allProblems.length}</span></div></div>
           <div class="card stat"><div class="lbl">Mock interviews</div><div class="num">${d.interviews.length}${avg !== null ? `<span class="muted small"> · avg ${avg}%</span>` : ''}</div></div>
           <div class="card stat"><div class="lbl">Day streak</div><div class="num">${Store.streak()}<span class="muted small"> day${Store.streak() === 1 ? '' : 's'}</span></div></div>
         </div>
@@ -818,7 +820,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
     // ===== Practice =====
     practice({ filter = 'All', topic = 'algorithms' } = {}) {
       const isHtml = topic === 'html';
-      const bank = isHtml ? window.HTML_PROBLEMS : window.PROBLEMS;
+      const bank = practiceBanks[isHtml ? 'html' : 'algorithms'];
       const list = bank.filter(p => filter === 'All' || p.difficulty === filter);
       const levels = ['All', 'Easy', 'Medium', 'Hard'].filter(level =>
         level === 'All' || bank.some(problem => problem.difficulty === level));
@@ -845,9 +847,9 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
     },
 
     problem({ id, filter = 'All' }) {
-      const htmlProblem = window.HTML_PROBLEMS.find(problem => problem.id === id);
-      const p = htmlProblem || window.PROBLEMS.find(problem => problem.id === id);
+      const p = allProblems.find(problem => problem.id === id);
       if (!p) return go('practice');
+      const htmlProblem = Boolean(p.checks);
       let lang = htmlProblem ? 'html' : Store.data.lastLang || 'js';
       const dk = () => `problem:${p.id}:${lang}`;
       $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'practice'));
