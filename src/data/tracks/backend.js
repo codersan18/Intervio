@@ -8,9 +8,9 @@ addTrack({
       body: `<p>Java is statically typed and object-oriented. Code lives in <b>classes</b>; the <code>main</code> method is the entry point. Source is compiled to <b>bytecode</b> that runs on the <b>JVM</b>, which is why Java is "write once, run anywhere".</p>
 <ul><li>Primitive types (<code>int</code>, <code>double</code>, <code>boolean</code>) vs reference types (objects). Primitives are compared with <code>==</code>; objects with <code>.equals()</code>.</li>
 <li><code>String</code> is immutable; build strings in loops with <code>StringBuilder</code>.</li>
-<li>Modern Java has <code>record</code> for immutable data classes and <code>var</code> for local type inference.</li></ul>`,
+<li>Modern Java has <code>record</code> for compact data carriers with final components and <code>var</code> for local type inference.</li></ul>`,
       codeLang: 'java',
-      code: `public record Employee(String name, double salary) {}
+      code: `record Employee(String name, double salary) {}
 
 public class Main {
     public static void main(String[] args) {
@@ -27,7 +27,7 @@ public class Main {
       quiz: [
         Q('How should you compare two String values for equal content?', ['a == b', 'a.equals(b)', 'a.compareTo(b) == 1', 'a === b'], 1, '== compares references; equals compares content.'),
         Q('What does the JVM execute?', ['Java source files', 'Bytecode (.class files)', 'Machine code only', 'JavaScript'], 1, 'javac compiles to bytecode; the JVM interprets/JIT-compiles it.'),
-        Q('What is a Java record?', ['A database row', 'A concise immutable data class with generated constructor, accessors, equals and hashCode', 'A logging API', 'A mutable map'], 1, 'Records (Java 16+) remove boilerplate for data carriers.'),
+        Q('What is a Java record?', ['A database row', 'A data carrier with final components and generated accessors, equals and hashCode', 'A logging API', 'A mutable map'], 1, 'Records (Java 16+) remove boilerplate for data carriers.'),
       ],
     },
     {
