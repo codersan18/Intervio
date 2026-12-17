@@ -340,7 +340,7 @@ addTrack({
 <tr><td>Managed SQL</td><td>RDS / Aurora</td><td>Azure SQL / PostgreSQL</td></tr>
 <tr><td>NoSQL</td><td>DynamoDB</td><td>Cosmos DB</td></tr>
 <tr><td>Queues / events</td><td>SQS / SNS / EventBridge</td><td>Service Bus / Event Grid</td></tr></table>
-<p><b>Regions</b> are geographic areas; each has multiple <b>availability zones</b> (separate data centres). Spread workloads across zones for high availability.</p>`,
+<p><b>Regions</b> are geographic areas. Supported regions offer multiple <b>availability zones</b> as separate failure domains. Check service and SKU support before designing a multi-zone workload.</p>`,
       codeLang: 'bash',
       code: `aws s3 cp report.pdf s3://acme-reports/2026/ --sse AES256
 aws ec2 describe-instances --filters "Name=tag:env,Values=prod"
@@ -374,8 +374,8 @@ az storage blob upload --account-name acmestore -c reports -f report.pdf -n 2026
     },
     {
       id: 'cloud-architecture', title: 'Architecture, scaling & cost',
-      body: `<p>A typical scalable web architecture: DNS (Route 53 / Azure DNS) → CDN (CloudFront / Front Door) → load balancer → auto-scaling app tier (containers or VMs) → managed database with replicas + cache (ElastiCache / Azure Cache for Redis) → object storage.</p>
-<p><b>Infrastructure as Code</b> (Terraform, CloudFormation, Bicep) makes environments reproducible. Watch <b>cost</b>: right-size, auto-scale, use reserved/savings plans or spot for flexible work, set budgets and alerts. The <b>Well-Architected Framework</b> pillars: operational excellence, security, reliability, performance, cost, sustainability.</p>`,
+      body: `<p>A typical scalable web architecture: DNS (Route 53 / Azure DNS) → CDN (CloudFront / Front Door) → load balancer → auto-scaling app tier (containers or VMs) → managed database with replicas + cache (ElastiCache / Azure Managed Redis) → object storage.</p>
+<p><b>Infrastructure as Code</b> (Terraform, CloudFormation, Bicep) makes environments reproducible. Right-size capacity, use commitments for predictable usage, consider spot capacity for interruptible work, and set budgets and alerts. AWS and Azure Well-Architected guidance both cover operational excellence, security, reliability, performance efficiency and cost optimization. AWS also has a separate sustainability pillar.</p>`,
       codeLang: 'hcl',
       code: `resource "aws_s3_bucket" "reports" {
   bucket = "acme-reports"
