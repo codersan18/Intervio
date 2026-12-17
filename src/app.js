@@ -202,13 +202,65 @@
     };
   }
 
-  function checkHtml(markup, checks) {
+  function checkHtml(markup, { checks }) {
     // Keep learner markup in a detached, inert template. Only feedback text reaches the page.
     const template = document.createElement('template');
     template.innerHTML = markup;
     return { ok: true, results: checks.map(([label, test]) => ({
       label, pass: Boolean(test(template.content)),
     })) };
+  }
+
+  async function checkCss(code, { fixture, checks }) {
+    const frame = document.createElement('iframe');
+    frame.className = 'css-check-frame';
+    frame.tabIndex = -1;
+    frame.setAttribute('aria-hidden', 'true');
+    frame.setAttribute('sandbox', 'allow-same-origin');
+    frame.width = '480';
+    frame.height = '200';
+    // Only the authored fixture goes into srcdoc. The learner's CSS is attached as text.
+    frame.srcdoc = `<!doctype html><meta charset="utf-8">
+      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+      <style>body { margin: 0; color: #1f2937; font: 16px sans-serif; }</style>
+      <body>${fixture}</body>`;
+    let timer;
+    try {
+      await new Promise((resolve, reject) => {
+        frame.addEventListener('load', resolve, { once: true });
+        timer = setTimeout(() => reject(new Error('The CSS check could not start. Try again.')), 5000);
+        document.body.append(frame);
+      });
+      const doc = frame.contentDocument;
+      const view = frame.contentWindow;
+      if (!doc?.head) throw new Error('The CSS check could not open its preview.');
+      const sheet = doc.createElement('style');
+      sheet.textContent = code;
+      doc.head.append(sheet);
+
+      const select = (selector) => doc.querySelector(selector);
+      const context = {
+        document: doc,
+        style: (selector) => view.getComputedStyle(select(selector)),
+        rect: (selector) => select(selector).getBoundingClientRect(),
+      };
+      const results = [];
+      for (const [label, test, width = 480] of checks) {
+        if (frame.width !== String(width)) {
+          frame.width = String(width);
+          // Flush the parent's layout so media queries see the new frame viewport.
+          frame.getBoundingClientRect();
+          await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        results.push({ label, pass: Boolean(test(context)) });
+      }
+      return { ok: true, results };
+    } catch (error) {
+      return { ok: false, error: error.message };
+    } finally {
+      clearTimeout(timer);
+      frame.remove();
+    }
   }
 
   function renderRun(out, res, { expected } = {}) {
@@ -264,8 +316,23 @@
 
   // ---------------- Views ----------------
   const allLessons = () => window.TRACKS.flatMap(t => t.lessons.map(l => ({ ...l, track: t })));
-  const practiceBanks = { algorithms: window.PROBLEMS, html: window.HTML_PROBLEMS };
-  const allProblems = Object.values(practiceBanks).flat();
+  const practiceTopics = {
+    algorithms: {
+      name: 'Algorithms', problems: window.PROBLEMS,
+      description: 'Solve interview-style coding problems in JavaScript or Python and check your code against test cases.',
+    },
+    html: {
+      name: 'HTML', problems: window.HTML_PROBLEMS, grade: checkHtml,
+      description: 'Write HTML and check the structure, elements, and attributes against each exercise’s requirements.',
+      button: 'Check markup', checksTitle: 'Markup checks',
+    },
+    css: {
+      name: 'CSS', problems: window.CSS_PROBLEMS, grade: checkCss,
+      description: 'Write CSS for the supplied HTML and check the resulting styles and layout.',
+      button: 'Check styles', checksTitle: 'Style checks',
+    },
+  };
+  const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };
   function lessonKind(l, track) {
     const q = (l.quiz || []).length;
@@ -630,8 +697,9 @@
       const role = window.INTERVIEW_ROLES.find(r => r.id === track.roleId);
       const cat = window.CATEGORIES.find(c => c.id === track.category);
       const n = track.lessons.filter(l => Store.data.lessons[l.id]).length;
-      const practiceTopic = track.id === 'html' ? 'html' :
+      const practiceTopic = practiceTopics[track.id]?.grade ? track.id :
         ['javascript', 'python', 'dsa', 'typescript'].includes(track.id) ? 'algorithms' : null;
+      const practice = practiceTopics[practiceTopic];
       view.innerHTML = `
         <button class="btn ghost sm" id="back">← Technologies</button>
         <div class="track-head">
@@ -656,7 +724,7 @@
               <p class="muted">Practise answering ${esc(role.name)} interview questions and get a scored feedback report.</p>
               <button class="btn primary" id="interview">Start ${esc(role.name)} interview</button>
             </div>` : ''}
-            ${practiceTopic ? `<div class="card"><h3>Coding practice</h3><p class="muted">${practiceTopic === 'html' ? 'Write HTML and get feedback on each markup requirement.' : 'Solve interview problems with automatic test cases in JavaScript or Python.'}</p><button class="btn" data-go-practice>${practiceTopic === 'html' ? 'Open HTML practice' : 'Open coding practice'}</button></div>` : ''}
+            ${practice ? `<div class="card"><h3>Coding practice</h3><p class="muted">${practice.description}</p><button class="btn" data-go-practice>${practice.grade ? `Open ${practice.name} practice` : 'Open coding practice'}</button></div>` : ''}
           </div>
         </div>`;
       $('#back').onclick = () => go('learn');
@@ -819,19 +887,17 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
 
     // ===== Practice =====
     practice({ filter = 'All', topic = 'algorithms' } = {}) {
-      const isHtml = topic === 'html';
-      const bank = practiceBanks[isHtml ? 'html' : 'algorithms'];
-      const list = bank.filter(p => filter === 'All' || p.difficulty === filter);
+      const { problems, description } = practiceTopics[topic] || practiceTopics.algorithms;
+      const list = problems.filter(p => filter === 'All' || p.difficulty === filter);
       const levels = ['All', 'Easy', 'Medium', 'Hard'].filter(level =>
-        level === 'All' || bank.some(problem => problem.difficulty === level));
+        level === 'All' || problems.some(problem => problem.difficulty === level));
       view.innerHTML = `
         <div class="page-head">
-          <div><h1>Coding practice</h1><p>${isHtml ? 'Write HTML and check the structure, elements, and attributes against each exercise’s requirements.' : 'Solve interview-style coding problems in JavaScript or Python and check your code against test cases.'}</p></div>
+          <div><h1>Coding practice</h1><p>${description}</p></div>
           <div class="seg" role="group" aria-label="Difficulty">${levels.map(f => `<button class="${f === filter ? 'on' : ''}" aria-pressed="${f === filter}" data-f="${f}">${f}</button>`).join('')}</div>
         </div>
         <div class="toolbar"><div class="tabs" role="group" aria-label="Practice topic">
-          <button class="tab ${isHtml ? '' : 'on'}" aria-pressed="${!isHtml}" data-practice-topic="algorithms">Algorithms</button>
-          <button class="tab ${isHtml ? 'on' : ''}" aria-pressed="${isHtml}" data-practice-topic="html">HTML</button>
+          ${Object.entries(practiceTopics).map(([id, entry]) => `<button class="tab ${id === topic ? 'on' : ''}" aria-pressed="${id === topic}" data-practice-topic="${id}">${entry.name}</button>`).join('')}
         </div></div>
         <div class="card" style="padding:6px 18px">
           ${list.map(p => `
@@ -849,8 +915,9 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
     problem({ id, filter = 'All' }) {
       const p = allProblems.find(problem => problem.id === id);
       if (!p) return go('practice');
-      const htmlProblem = Boolean(p.checks);
-      let lang = htmlProblem ? 'html' : Store.data.lastLang || 'js';
+      const topic = p.starter.css !== undefined ? 'css' : p.starter.html !== undefined ? 'html' : 'algorithms';
+      const { name, grade, button, checksTitle } = practiceTopics[topic];
+      let lang = grade ? topic : Store.data.lastLang || 'js';
       const dk = () => `problem:${p.id}:${lang}`;
       $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'practice'));
       view.className = 'view full';
@@ -861,31 +928,32 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
           <span class="pill ${p.difficulty}">${p.difficulty}</span>
           <span id="solved-pill">${Store.data.solved[p.id] ? '<span class="pill done">Solved</span>' : ''}</span>
           <span class="spacer"></span>
-          ${htmlProblem ? '<span class="pill">HTML</span>' : '<div class="seg"><button data-lang="js">JavaScript</button><button data-lang="py">Python</button></div>'}
+          ${grade ? `<span class="pill">${name}</span>` : '<div class="seg"><button data-lang="js">JavaScript</button><button data-lang="py">Python</button></div>'}
         </div>
         <div class="workspace">
           <div class="pane left lesson-body">
             <h2>${esc(p.title)}</h2>
             <div class="row wrap" style="margin-bottom:10px">${p.tags.map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
             ${p.description}
-            <h3 style="margin-top:14px">${htmlProblem ? 'Markup checks' : 'Example tests'}</h3>
+            ${p.fixture ? `<details open><summary>Exercise HTML</summary><pre><code>${esc(p.fixture)}</code></pre></details>` : ''}
+            <h3 style="margin-top:14px">${checksTitle || 'Example tests'}</h3>
             <div id="examples"></div>
             <div class="row wrap" style="margin-top:12px">
               <button class="btn sm" id="hint">💡 Hint</button>
-              ${htmlProblem ? '' : '<button class="btn sm" id="ai-hint">🤖 Ask AI for a hint</button>'}
+              ${grade ? '' : '<button class="btn sm" id="ai-hint">🤖 Ask AI for a hint</button>'}
               <button class="btn sm ghost" id="solution">Show solution</button>
             </div>
             <div id="hint-box"></div>
           </div>
           <div class="pane right">
             <div class="row">
-              <span class="muted small">Ctrl+Enter to ${htmlProblem ? 'check markup' : 'run tests'}</span>
+              <span class="muted small">Ctrl+Enter to ${button?.toLowerCase() || 'run tests'}</span>
               <span class="spacer"></span>
               <button class="btn sm ghost" id="reset">Reset</button>
-              <button class="btn primary" id="run">${htmlProblem ? 'Check markup' : '▶ Run tests'}</button>
+              <button class="btn primary" id="run">${button || '▶ Run tests'}</button>
             </div>
             <div id="editor" style="flex:1;display:flex;min-height:0"></div>
-            <div class="output" id="out" aria-live="polite"><span class="hint">${htmlProblem ? 'Check your markup to see the results.' : 'Run your code to see test results.'}</span></div>
+            <div class="output" id="out" aria-live="polite"><span class="hint">${grade ? `Check your ${name} to see the results.` : 'Run your code to see test results.'}</span></div>
           </div>
         </div>`;
       const out = $('#out');
@@ -897,7 +965,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
       $('.editor-wrap').style.flex = '1';
       const paintLang = () => {
         $$('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
-        $('#examples').innerHTML = htmlProblem
+        $('#examples').innerHTML = grade
           ? `<ul>${p.checks.map(([label]) => `<li>${esc(label)}</li>`).join('')}</ul>`
           : p.tests.slice(0, 2).map(t =>
             `<pre><code>${esc(p.fn[lang])}(${esc(t.args.map(a => JSON.stringify(a)).join(', '))})\n→ ${esc(JSON.stringify(t.expected))}</code></pre>`).join('');
@@ -912,37 +980,40 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
       });
       if (lang === 'py') window.Runner.warmPython();
 
+      const runButton = $('#run');
+      const solvedPill = $('#solved-pill');
       let busy = false;
       async function runTests() {
         if (busy) return;
         busy = true;
-        $('#run').disabled = true;
-        out.innerHTML = '<span class="hint">Running tests…</span>';
-        const res = htmlProblem
-          ? checkHtml(ed.get(), p.checks)
-          : await window.Runner.run(lang, { mode: 'test', code: ed.get(), fnName: p.fn[lang], tests: p.tests },
+        runButton.disabled = true;
+        const testedLang = lang;
+        out.innerHTML = `<span class="hint">${grade ? 'Checking…' : 'Running tests…'}</span>`;
+        const res = grade
+          ? await grade(ed.get(), p)
+          : await window.Runner.run(testedLang, { mode: 'test', code: ed.get(), fnName: p.fn[testedLang], tests: p.tests },
             (m) => { out.innerHTML = `<span class="hint">${esc(m)}</span>`; });
         busy = false;
-        $('#run').disabled = false;
+        runButton.disabled = false;
         Store.touch();
         if (!res.ok) { renderRun(out, res); return; }
         const passed = res.results.filter(r => r.pass).length;
         const all = passed === res.results.length;
         out.innerHTML = (res.output ? `<div class="hint">Console:\n${esc(res.output)}\n\n</div>` : '') +
-          `<div class="${all ? 'ok' : 'err'}"><b>${all ? `✔ All ${htmlProblem ? 'checks' : 'tests'} passed!` : `${passed}/${res.results.length} ${htmlProblem ? 'checks' : 'tests'} passed`}</b></div>` +
-          res.results.map((r, i) => htmlProblem
+          `<div class="${all ? 'ok' : 'err'}"><b>${all ? `✔ All ${grade ? 'checks' : 'tests'} passed!` : `${passed}/${res.results.length} ${grade ? 'checks' : 'tests'} passed`}</b></div>` +
+          res.results.map((r, i) => grade
             ? `<div class="test-row"><span class="${r.pass ? 'ok' : 'err'}">${r.pass ? '✔ Pass' : '✖ Fix'}</span> ${esc(r.label)}</div>`
             : `<div class="test-row"><span class="${r.pass ? 'ok' : 'err'}">${r.pass ? '✔' : '✖'} Test ${i + 1}</span>  ` +
-            `<span class="hint">${esc(p.fn[lang])}(${esc(r.args.map(a => JSON.stringify(a)).join(', '))})</span>` +
+            `<span class="hint">${esc(p.fn[testedLang])}(${esc(r.args.map(a => JSON.stringify(a)).join(', '))})</span>` +
             (r.pass ? '' : `<div>expected <b>${esc(JSON.stringify(r.expected))}</b>, ${r.error ? `<span class="err">error: ${esc(r.error)}</span>` : `got <b>${esc(JSON.stringify(r.got))}</b>`}</div>`) +
             '</div>').join('');
         if (all && !Store.data.solved[p.id]) {
-          Store.data.solved[p.id] = { lang, at: Date.now() }; Store.save();
-          $('#solved-pill').innerHTML = '<span class="pill done">Solved</span>';
-          toast('🏆 Problem solved!');
+          Store.data.solved[p.id] = { lang: testedLang, at: Date.now() }; Store.save();
+          solvedPill.innerHTML = '<span class="pill done">Solved</span>';
+          if (solvedPill.isConnected) toast('🏆 Problem solved!');
         }
       }
-      $('#run').onclick = runTests;
+      runButton.onclick = runTests;
       $('#reset').onclick = () => { if (confirm('Reset your code to the starter template?')) ed.set(p.starter[lang]); };
       $('#hint').onclick = () => { $('#hint-box').innerHTML = `<div class="exercise">💡 ${esc(p.hint)}</div>`; };
       $('#solution').onclick = () => { if (confirm('Show the full solution? Give it a real try first!')) ed.set(p.solution[lang]); };
@@ -959,7 +1030,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
           $('#hint-box').innerHTML = `<div class="exercise err">⚠ ${esc(err.message)}</div>`;
         }
       };
-      $('#back').onclick = () => go('practice', { filter, topic: htmlProblem ? 'html' : 'algorithms' });
+      $('#back').onclick = () => go('practice', { filter, topic });
     },
 
     // ===== Mock interview =====
