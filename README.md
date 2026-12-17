@@ -66,6 +66,8 @@ Open **Docs & interview Q&A** (a grid of technologies you can filter by area), o
 ### Coding practice
 47 interview-style coding problems (Easy → Hard) such as Two Sum, 3Sum, Merge Intervals, Number of Islands, Course Schedule, Trapping Rain Water and Edit Distance. Solve them in **JavaScript or Python**; your code runs against test cases right inside the app. Get hints, ask the AI for a personalised hint, or reveal the solution.
 
+The **HTML** practice tab has six markup exercises covering semantic structure, links, images, forms, tables and disclosures. Check each requirement in the browser, use hints or view the solution, and keep your drafts and solved progress.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

@@ -154,7 +154,7 @@
 
   // ---------------- Code editor ----------------
   function mountEditor(host, { value, lang, onChange, onRun }) {
-    host.innerHTML = '<div class="editor-wrap"><div class="editor-gutter"></div><textarea class="editor" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>';
+    host.innerHTML = '<div class="editor-wrap"><div class="editor-gutter"></div><textarea class="editor" aria-label="Code editor" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>';
     const ta = $('textarea', host);
     const gutter = $('.editor-gutter', host);
     let indent = lang === 'py' ? '    ' : '  ';
@@ -200,6 +200,15 @@
       setLang: (l) => { indent = l === 'py' ? '    ' : '  '; },
       focus: () => ta.focus(),
     };
+  }
+
+  function checkHtml(markup, checks) {
+    // Keep learner markup in a detached, inert template. Only feedback text reaches the page.
+    const template = document.createElement('template');
+    template.innerHTML = markup;
+    return { ok: true, results: checks.map(([label, test]) => ({
+      label, pass: Boolean(test(template.content)),
+    })) };
   }
 
   function renderRun(out, res, { expected } = {}) {
@@ -619,7 +628,8 @@
       const role = window.INTERVIEW_ROLES.find(r => r.id === track.roleId);
       const cat = window.CATEGORIES.find(c => c.id === track.category);
       const n = track.lessons.filter(l => Store.data.lessons[l.id]).length;
-      const practice = track.id === 'javascript' || track.id === 'python' || track.id === 'dsa' || track.id === 'typescript';
+      const practiceTopic = track.id === 'html' ? 'html' :
+        ['javascript', 'python', 'dsa', 'typescript'].includes(track.id) ? 'algorithms' : null;
       view.innerHTML = `
         <button class="btn ghost sm" id="back">← Technologies</button>
         <div class="track-head">
@@ -644,13 +654,13 @@
               <p class="muted">Practise answering ${esc(role.name)} interview questions and get a scored feedback report.</p>
               <button class="btn primary" id="interview">Start ${esc(role.name)} interview</button>
             </div>` : ''}
-            ${practice ? `<div class="card"><h3>Coding practice</h3><p class="muted">Solve interview problems with automatic test cases in JavaScript or Python.</p><button class="btn" data-go-practice>Open coding practice</button></div>` : ''}
+            ${practiceTopic ? `<div class="card"><h3>Coding practice</h3><p class="muted">${practiceTopic === 'html' ? 'Write HTML and get feedback on each markup requirement.' : 'Solve interview problems with automatic test cases in JavaScript or Python.'}</p><button class="btn" data-go-practice>${practiceTopic === 'html' ? 'Open HTML practice' : 'Open coding practice'}</button></div>` : ''}
           </div>
         </div>`;
       $('#back').onclick = () => go('learn');
       bindTrackTabs(track);
       if ($('#interview')) $('#interview').onclick = () => go('interview', { roleId: role.id });
-      if ($('[data-go-practice]')) $('[data-go-practice]').onclick = () => go('practice');
+      if ($('[data-go-practice]')) $('[data-go-practice]').onclick = () => go('practice', { topic: practiceTopic });
       $$('[data-lesson]').forEach(r => r.addEventListener('click', () => go('lesson', { trackId: track.id, lessonId: r.dataset.lesson })));
     },
 
@@ -806,28 +816,39 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
     },
 
     // ===== Practice =====
-    practice({ filter = 'All' } = {}) {
-      const list = window.PROBLEMS.filter(p => filter === 'All' || p.difficulty === filter);
+    practice({ filter = 'All', topic = 'algorithms' } = {}) {
+      const isHtml = topic === 'html';
+      const bank = isHtml ? window.HTML_PROBLEMS : window.PROBLEMS;
+      const list = bank.filter(p => filter === 'All' || p.difficulty === filter);
+      const levels = ['All', 'Easy', 'Medium', 'Hard'].filter(level =>
+        level === 'All' || bank.some(problem => problem.difficulty === level));
       view.innerHTML = `
         <div class="page-head">
-          <div><h1>Coding practice</h1><p>Interview-style coding problems. Solve them in JavaScript or Python — your code is checked against test cases.</p></div>
-          <div class="seg">${['All', 'Easy', 'Medium', 'Hard'].map(f => `<button class="${f === filter ? 'on' : ''}" data-f="${f}">${f}</button>`).join('')}</div>
+          <div><h1>Coding practice</h1><p>${isHtml ? 'Write HTML and check the structure, elements, and attributes against each exercise’s requirements.' : 'Solve interview-style coding problems in JavaScript or Python and check your code against test cases.'}</p></div>
+          <div class="seg" role="group" aria-label="Difficulty">${levels.map(f => `<button class="${f === filter ? 'on' : ''}" aria-pressed="${f === filter}" data-f="${f}">${f}</button>`).join('')}</div>
         </div>
+        <div class="toolbar"><div class="tabs" role="group" aria-label="Practice topic">
+          <button class="tab ${isHtml ? '' : 'on'}" aria-pressed="${!isHtml}" data-practice-topic="algorithms">Algorithms</button>
+          <button class="tab ${isHtml ? 'on' : ''}" aria-pressed="${isHtml}" data-practice-topic="html">HTML</button>
+        </div></div>
         <div class="card" style="padding:6px 18px">
           ${list.map(p => `
-            <div class="list-item click" data-problem="${p.id}" style="cursor:pointer">
+            <button type="button" class="list-item click practice-item" data-problem="${p.id}">
               <span style="width:20px">${Store.data.solved[p.id] ? '✅' : '⬜'}</span>
-              <div class="spacer"><b>${esc(p.title)}</b><div class="muted small">${p.tags.join(' · ')}</div></div>
+              <span class="spacer"><b>${esc(p.title)}</b><span class="muted small practice-tags">${esc(p.tags.join(' · '))}</span></span>
               <span class="pill ${p.difficulty}">${p.difficulty}</span>
-            </div>`).join('')}
+            </button>`).join('')}
         </div>`;
-      $$('[data-f]').forEach(b => b.onclick = () => go('practice', { filter: b.dataset.f }));
-      $$('[data-problem]').forEach(r => r.onclick = () => go('problem', { id: r.dataset.problem }));
+      $$('[data-practice-topic]').forEach(b => b.onclick = () => go('practice', { topic: b.dataset.practiceTopic }));
+      $$('[data-f]').forEach(b => b.onclick = () => go('practice', { filter: b.dataset.f, topic }));
+      $$('[data-problem]').forEach(r => r.onclick = () => go('problem', { id: r.dataset.problem, filter }));
     },
 
-    problem({ id }) {
-      const p = window.PROBLEMS.find(x => x.id === id);
-      let lang = Store.data.lastLang || 'js';
+    problem({ id, filter = 'All' }) {
+      const htmlProblem = window.HTML_PROBLEMS.find(problem => problem.id === id);
+      const p = htmlProblem || window.PROBLEMS.find(problem => problem.id === id);
+      if (!p) return go('practice');
+      let lang = htmlProblem ? 'html' : Store.data.lastLang || 'js';
       const dk = () => `problem:${p.id}:${lang}`;
       $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'practice'));
       view.className = 'view full';
@@ -838,31 +859,31 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
           <span class="pill ${p.difficulty}">${p.difficulty}</span>
           <span id="solved-pill">${Store.data.solved[p.id] ? '<span class="pill done">Solved</span>' : ''}</span>
           <span class="spacer"></span>
-          <div class="seg"><button data-lang="js">JavaScript</button><button data-lang="py">Python</button></div>
+          ${htmlProblem ? '<span class="pill">HTML</span>' : '<div class="seg"><button data-lang="js">JavaScript</button><button data-lang="py">Python</button></div>'}
         </div>
         <div class="workspace">
           <div class="pane left lesson-body">
             <h2>${esc(p.title)}</h2>
             <div class="row wrap" style="margin-bottom:10px">${p.tags.map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
             ${p.description}
-            <h3 style="margin-top:14px">Example tests</h3>
+            <h3 style="margin-top:14px">${htmlProblem ? 'Markup checks' : 'Example tests'}</h3>
             <div id="examples"></div>
             <div class="row wrap" style="margin-top:12px">
               <button class="btn sm" id="hint">💡 Hint</button>
-              <button class="btn sm" id="ai-hint">🤖 Ask AI for a hint</button>
+              ${htmlProblem ? '' : '<button class="btn sm" id="ai-hint">🤖 Ask AI for a hint</button>'}
               <button class="btn sm ghost" id="solution">Show solution</button>
             </div>
             <div id="hint-box"></div>
           </div>
           <div class="pane right">
             <div class="row">
-              <span class="muted small">Ctrl+Enter to run tests</span>
+              <span class="muted small">Ctrl+Enter to ${htmlProblem ? 'check markup' : 'run tests'}</span>
               <span class="spacer"></span>
               <button class="btn sm ghost" id="reset">Reset</button>
-              <button class="btn primary" id="run">▶ Run tests</button>
+              <button class="btn primary" id="run">${htmlProblem ? 'Check markup' : '▶ Run tests'}</button>
             </div>
             <div id="editor" style="flex:1;display:flex;min-height:0"></div>
-            <div class="output" id="out"><span class="hint">Run your code to see test results.</span></div>
+            <div class="output" id="out" aria-live="polite"><span class="hint">${htmlProblem ? 'Check your markup to see the results.' : 'Run your code to see test results.'}</span></div>
           </div>
         </div>`;
       const out = $('#out');
@@ -874,8 +895,10 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
       $('.editor-wrap').style.flex = '1';
       const paintLang = () => {
         $$('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
-        $('#examples').innerHTML = p.tests.slice(0, 2).map(t =>
-          `<pre><code>${esc(p.fn[lang])}(${esc(t.args.map(a => JSON.stringify(a)).join(', '))})\n→ ${esc(JSON.stringify(t.expected))}</code></pre>`).join('');
+        $('#examples').innerHTML = htmlProblem
+          ? `<ul>${p.checks.map(([label]) => `<li>${esc(label)}</li>`).join('')}</ul>`
+          : p.tests.slice(0, 2).map(t =>
+            `<pre><code>${esc(p.fn[lang])}(${esc(t.args.map(a => JSON.stringify(a)).join(', '))})\n→ ${esc(JSON.stringify(t.expected))}</code></pre>`).join('');
       };
       paintLang();
       $$('[data-lang]').forEach(b => b.onclick = () => {
@@ -893,8 +916,10 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
         busy = true;
         $('#run').disabled = true;
         out.innerHTML = '<span class="hint">Running tests…</span>';
-        const res = await window.Runner.run(lang, { mode: 'test', code: ed.get(), fnName: p.fn[lang], tests: p.tests },
-          (m) => { out.innerHTML = `<span class="hint">${esc(m)}</span>`; });
+        const res = htmlProblem
+          ? checkHtml(ed.get(), p.checks)
+          : await window.Runner.run(lang, { mode: 'test', code: ed.get(), fnName: p.fn[lang], tests: p.tests },
+            (m) => { out.innerHTML = `<span class="hint">${esc(m)}</span>`; });
         busy = false;
         $('#run').disabled = false;
         Store.touch();
@@ -902,8 +927,10 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
         const passed = res.results.filter(r => r.pass).length;
         const all = passed === res.results.length;
         out.innerHTML = (res.output ? `<div class="hint">Console:\n${esc(res.output)}\n\n</div>` : '') +
-          `<div class="${all ? 'ok' : 'err'}"><b>${all ? '✔ All tests passed!' : `${passed}/${res.results.length} tests passed`}</b></div>` +
-          res.results.map((r, i) => `<div class="test-row"><span class="${r.pass ? 'ok' : 'err'}">${r.pass ? '✔' : '✖'} Test ${i + 1}</span>  ` +
+          `<div class="${all ? 'ok' : 'err'}"><b>${all ? `✔ All ${htmlProblem ? 'checks' : 'tests'} passed!` : `${passed}/${res.results.length} ${htmlProblem ? 'checks' : 'tests'} passed`}</b></div>` +
+          res.results.map((r, i) => htmlProblem
+            ? `<div class="test-row"><span class="${r.pass ? 'ok' : 'err'}">${r.pass ? '✔ Pass' : '✖ Fix'}</span> ${esc(r.label)}</div>`
+            : `<div class="test-row"><span class="${r.pass ? 'ok' : 'err'}">${r.pass ? '✔' : '✖'} Test ${i + 1}</span>  ` +
             `<span class="hint">${esc(p.fn[lang])}(${esc(r.args.map(a => JSON.stringify(a)).join(', '))})</span>` +
             (r.pass ? '' : `<div>expected <b>${esc(JSON.stringify(r.expected))}</b>, ${r.error ? `<span class="err">error: ${esc(r.error)}</span>` : `got <b>${esc(JSON.stringify(r.got))}</b>`}</div>`) +
             '</div>').join('');
@@ -917,7 +944,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
       $('#reset').onclick = () => { if (confirm('Reset your code to the starter template?')) ed.set(p.starter[lang]); };
       $('#hint').onclick = () => { $('#hint-box').innerHTML = `<div class="exercise">💡 ${esc(p.hint)}</div>`; };
       $('#solution').onclick = () => { if (confirm('Show the full solution? Give it a real try first!')) ed.set(p.solution[lang]); };
-      $('#ai-hint').onclick = async () => {
+      if ($('#ai-hint')) $('#ai-hint').onclick = async () => {
         if (SETTINGS.provider === 'offline') {
           $('#hint-box').innerHTML = `<div class="exercise">💡 ${esc(p.hint)}<p class="muted small" style="margin-top:8px">Connect a free AI provider in Settings to get personalised hints about your own code.</p></div>`;
           return;
@@ -930,7 +957,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
           $('#hint-box').innerHTML = `<div class="exercise err">⚠ ${esc(err.message)}</div>`;
         }
       };
-      $('#back').onclick = () => go('practice');
+      $('#back').onclick = () => go('practice', { filter, topic: htmlProblem ? 'html' : 'algorithms' });
     },
 
     // ===== Mock interview =====
