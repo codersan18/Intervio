@@ -510,8 +510,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     },
     {
       id: 'next-rendering', title: 'Server components & rendering strategies',
-      body: `<p>In the App Router, components are <b>React Server Components</b> by default: they run on the server, can fetch data directly and send no JavaScript to the browser. Add <code>'use client'</code> at the top of a file for interactivity (state, effects, event handlers).</p>
-<p>Rendering strategies: <b>static</b> (built ahead of time), <b>dynamic</b> (per request, SSR), and <b>incremental revalidation</b> (static, refreshed every N seconds). Choose per route based on how fresh the data must be.</p>`,
+      body: `<p>In the App Router, pages and layouts are <b>React Server Components</b> by default. They run on the server, can fetch data directly, and keep their component code out of the browser bundle. Add <code>'use client'</code> at the top of a file for interactivity such as state, effects and event handlers.</p>
+<p>Rendering strategies include <b>static</b> rendering ahead of time, <b>dynamic</b> rendering per request, and <b>incremental revalidation</b>, where a request after the revalidation interval can trigger regeneration. Choose per route based on data freshness.</p>`,
       codeLang: 'tsx',
       code: `// Server component: fetches on the server, cached and revalidated hourly
 export default async function Products() {
@@ -535,7 +535,7 @@ export function LikeButton() {
     {
       id: 'next-data', title: 'Route handlers, server actions & deployment',
       body: `<p><b>Route handlers</b> (<code>app/api/.../route.ts</code>) define HTTP endpoints with <code>GET</code>/<code>POST</code> functions. <b>Server Actions</b> (<code>'use server'</code>) let forms call server functions directly without writing an API.</p>
-<p><b>Middleware</b> runs before a request completes (auth redirects, rewrites). Next.js apps deploy to Node servers, containers or serverless/edge platforms; environment variables without the <code>NEXT_PUBLIC_</code> prefix stay on the server.</p>`,
+<p><b>Proxy</b> is the name for the request interception convention in Next.js 16. Use it for redirects and rewrites with narrow matchers, and enforce data access in server code. Deploy runtime features to a Node.js server or compatible hosting adapter. Keep private environment variables out of client bundles and responses.</p>`,
       codeLang: 'tsx',
       code: `// app/api/health/route.ts
 export async function GET() {
@@ -556,13 +556,13 @@ export async function addTodo(formData: FormData) {
     },
   ],
   interview: {
-    topics: 'Next.js App Router and file-based routing, layouts, server vs client components, SSR vs SSG vs ISR, data fetching and caching, route handlers and server actions, middleware, SEO and metadata, image optimisation, and deployment',
+    topics: 'Next.js App Router and file-based routing, layouts, server and client components, rendering strategies, data fetching and caching, route handlers and server actions, Proxy, SEO and metadata, image optimisation, and deployment',
     questions: [
       IQ('What is the difference between SSR, SSG and ISR?', 'ssr|request|server-side;ssg|build|static;isr|revalidat;fresh|stale', 'SSR renders on every request (fresh, slower); SSG renders at build time (fast, can be stale); ISR serves static pages and regenerates them in the background after a revalidate interval.'),
       IQ('What are React Server Components and how do they differ from client components?', 'server;no javascript|bundle|smaller;fetch|data|database;use client|interactiv', 'Server components run only on the server, can access data directly and ship no JS to the browser. Client components (use client) hydrate in the browser and can use state, effects and events. Server components can render client components, not the other way via import.'),
       IQ('Why choose Next.js over a plain React single-page app?', 'seo;server render|ssr|performance;routing;api|full-stack|backend', 'It adds server rendering and static generation (better SEO and first load), file-based routing, built-in API routes/server actions, image and font optimisation and production defaults.'),
       IQ('How does caching and revalidation work for fetch in Next.js?', 'cache;revalidate;tag|path;no-store|dynamic', 'Server fetches can be cached; next.revalidate sets a time-based refresh, cache: no-store makes it dynamic, and revalidatePath/revalidateTag invalidate cached data on demand after mutations.'),
-      IQ('What is middleware used for in Next.js?', 'request|before;auth|redirect;rewrite;edge|header', 'Middleware runs before a request is completed to redirect, rewrite, set headers or check auth/locale, typically on the edge runtime.'),
+      IQ('What is Proxy used for in Next.js 16?', 'proxy|middleware;request|before;redirect|rewrite;matcher|header', 'Proxy runs before a matching request reaches its route and can redirect, rewrite or set headers. Use narrow matchers, and enforce access to sensitive resources in the relevant server code.'),
       IQ('How do you handle SEO in Next.js?', 'metadata|generatemetadata;title|description;sitemap|robots;server render|ssr|static', 'Use the Metadata API (static metadata or generateMetadata) for titles, descriptions and Open Graph tags, render content on the server, add sitemap.ts and robots.ts, and use semantic HTML and optimised images.'),
     ],
   },
