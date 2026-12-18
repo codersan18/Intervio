@@ -72,6 +72,8 @@ The **CSS** tab has six exercises covering selectors, the box model, Flexbox, Gr
 
 The **Next.js** tab has six JavaScript exercises covering route parameters, search filters, prerendering, metadata, Route Handlers and Server Actions. The checks run in the browser with sample requests and mock server services.
 
+The **Spring Boot** tab has six `application.properties` exercises covering external configuration, typed settings, profiles, Actuator, persistence and upload limits. Each check evaluates the submitted configuration in the browser.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

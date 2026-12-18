@@ -462,7 +462,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
   }
 
   console.log('Next.js practice');
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice.problems, ...win.SpringPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -477,6 +477,20 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     const starter = await run(p.starter.nextjs);
     if (!starter.ok || starter.results.every(result => result.pass)) fail(`${p.id}: starter must run and fail at least one check`);
     console.log(`  ✓ ${p.id}`);
+  }
+
+  console.log('Spring Boot practice');
+  for (const problem of win.SpringPractice.problems) {
+    checks++;
+    const grade = code => win.SpringPractice.grade(code, problem);
+    const solution = grade(problem.solution['spring-boot']);
+    if (!solution.ok) fail(`${problem.id}: ${solution.error}`);
+    else solution.results.forEach(result => {
+      if (!result.pass) fail(`${problem.id}: ${result.label}`);
+    });
+    const starter = grade(problem.starter['spring-boot']);
+    if (!starter.ok || starter.results.every(result => result.pass)) fail(`${problem.id}: starter must run and fail at least one check`);
+    console.log(`  ✓ ${problem.id}`);
   }
 
   console.log('Interview bank');

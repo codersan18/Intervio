@@ -346,6 +346,11 @@
       description: 'Practice App Router functions in JavaScript with sample route data, requests and mock server services.',
       button: 'Run checks', checksTitle: 'Behavior checks',
     },
+    'spring-boot': {
+      name: 'Spring Boot', problems: window.SpringPractice.problems, grade: window.SpringPractice.grade,
+      description: 'Edit application.properties and check Spring Boot configuration requirements in the browser.',
+      button: 'Check configuration', checksTitle: 'Configuration checks',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };
