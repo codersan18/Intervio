@@ -461,7 +461,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -495,6 +495,24 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     });
     const starter = grade(problem.starter['spring-boot']);
     if (!starter.ok || starter.results.every(result => result.pass)) fail(`${problem.id}: starter must run and fail at least one check`);
+    console.log(`  ✓ ${problem.id}`);
+  }
+
+  console.log('PostgreSQL practice');
+  const { PGlite } = require('@electric-sql/pglite');
+  const postgresChecker = fs.readFileSync(path.join(root, 'src', 'workers', 'postgres-check.js'), 'utf8');
+  const checkPostgres = vm.runInNewContext(postgresChecker + '\ncheckPostgres');
+  for (const problem of win.PostgresPractice) {
+    checks++;
+    const grade = code => checkPostgres(() => PGlite.create(), code, problem);
+    const solution = await grade(problem.solution.postgresql);
+    for (const result of solution.results) {
+      if (!result.pass) fail(`${problem.id}: ${result.label}: got ${JSON.stringify(result.error ?? result.got)}, expected ${JSON.stringify(result.expected)}`);
+    }
+    const starter = await grade(problem.starter.postgresql);
+    if (starter.results.some(result => result.error) || starter.results.every(result => result.pass)) {
+      fail(`${problem.id}: starter must run and fail at least one check`);
+    }
     console.log(`  ✓ ${problem.id}`);
   }
 

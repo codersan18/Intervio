@@ -76,6 +76,8 @@ The **Spring Boot** tab has six `application.properties` exercises covering exte
 
 The **REST APIs & Microservices** tab has six JavaScript exercises covering resource lookup, cursor pagination, Problem Details, idempotency, bounded retries and event acknowledgments. Checks use sample HTTP requests and simulated dependencies.
 
+The **PostgreSQL** tab has six SQL exercises covering JSONB, latest-row selection, joins, window functions, upserts and conditional updates. PGlite runs the statements against fresh PostgreSQL fixtures in the browser and checks returned rows and stored changes.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

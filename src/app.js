@@ -356,6 +356,13 @@
       description: 'Practice HTTP handlers and service logic with sample requests, responses and simulated dependencies.',
       button: 'Run checks', checksTitle: 'Behavior checks',
     },
+    postgresql: {
+      name: 'PostgreSQL', problems: window.PostgresPractice,
+      grade: (code, { schema, tests }, onStatus) =>
+        window.Runner.run('postgresql', { code, problem: { schema, tests } }, onStatus),
+      description: 'Write one PostgreSQL statement and check its results against sample tables.',
+      button: 'Run checks', checksTitle: 'SQL checks', fixtureTitle: 'Schema and sample data',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };
@@ -941,7 +948,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
       const p = allProblems.find(problem => problem.id === id);
       if (!p) return go('practice');
       const topic = Object.keys(practiceTopics).find(id => p.starter[id] !== undefined) || 'algorithms';
-      const { name, grade, button, checksTitle } = practiceTopics[topic];
+      const { name, grade, button, checksTitle, fixtureTitle = 'Exercise HTML' } = practiceTopics[topic];
       let lang = grade ? topic : Store.data.lastLang || 'js';
       const dk = () => `problem:${p.id}:${lang}`;
       $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'practice'));
@@ -960,7 +967,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
             <h2>${esc(p.title)}</h2>
             <div class="row wrap" style="margin-bottom:10px">${p.tags.map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
             ${p.description}
-            ${p.fixture ? `<details open><summary>Exercise HTML</summary><pre><code>${esc(p.fixture)}</code></pre></details>` : ''}
+            ${p.fixture ? `<details open><summary>${fixtureTitle}</summary><pre><code>${esc(p.fixture)}</code></pre></details>` : ''}
             <h3 style="margin-top:14px">${checksTitle || 'Example tests'}</h3>
             <div id="examples"></div>
             <div class="row wrap" style="margin-top:12px">
@@ -1014,10 +1021,11 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
         runButton.disabled = true;
         const testedLang = lang;
         out.innerHTML = `<span class="hint">${grade ? 'Checking…' : 'Running tests…'}</span>`;
+        const reportStatus = msg => { out.innerHTML = `<span class="hint">${esc(msg)}</span>`; };
         const res = grade
-          ? await grade(ed.get(), p)
+          ? await grade(ed.get(), p, reportStatus)
           : await window.Runner.run(testedLang, { mode: 'test', code: ed.get(), fnName: p.fn[testedLang], tests: p.tests },
-            (m) => { out.innerHTML = `<span class="hint">${esc(m)}</span>`; });
+            reportStatus);
         busy = false;
         runButton.disabled = false;
         Store.touch();

@@ -65,6 +65,7 @@ window.Runner = (() => {
   const pandas = warmWorker('workers/py-worker.js', 'Loading Python and pandas…', { packages: ['pandas'] });
   const ts = warmWorker('workers/ts-worker.js', 'Loading TypeScript compiler (first run downloads ~3 MB)…');
   const sql = warmWorker('workers/sql-worker.js', 'Loading SQL engine…');
+  const postgres = warmWorker('workers/postgres-worker.js', 'Loading PostgreSQL…');
 
   async function runTS(payload, onStatus) {
     const compiled = await ts.send({ code: payload.code }, onStatus);
@@ -81,6 +82,7 @@ window.Runner = (() => {
     if (lang === 'ng') return ts.send({ code: payload.code, ng: true }, onStatus);
     if (lang === 'node') return runNode(payload);
     if (lang === 'sql') return sql.send({ code: payload.code, setup: window.SQL_SAMPLE_DB }, onStatus);
+    if (lang === 'postgresql') return postgres.send(payload, onStatus);
     return runJS(payload);
   }
 
