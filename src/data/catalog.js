@@ -33,6 +33,12 @@ window.addQA = (trackId, topic, items) => { (window.QA_BANK[trackId] ||= []).pus
 window.QA = (level, q, a, code) => ({ level, q, a, code });
 window.addQuiz = (lessonId, quiz) => { window.EXTRA_QUIZZES[lessonId] = (window.EXTRA_QUIZZES[lessonId] || []).concat(quiz); };
 window.IQ = (q, keywords, answer) => ({ q, keywords: keywords.split(';'), answer });     // interview question
+window.practiceTestPayload = (code, problem) => ({
+  mode: 'test',
+  code: code + '\n;\n' + problem.harness,
+  fnName: 'checkPractice',
+  tests: problem.tests,
+});
 window.addTrack = (t) => {
   t.lessons.forEach(l => { l.minutes = l.minutes || 6; });
   window.TRACKS.push(t);

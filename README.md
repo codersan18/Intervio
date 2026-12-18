@@ -74,6 +74,8 @@ The **Next.js** tab has six JavaScript exercises covering route parameters, sear
 
 The **Spring Boot** tab has six `application.properties` exercises covering external configuration, typed settings, profiles, Actuator, persistence and upload limits. Each check evaluates the submitted configuration in the browser.
 
+The **REST APIs & Microservices** tab has six JavaScript exercises covering resource lookup, cursor pagination, Problem Details, idempotency, bounded retries and event acknowledgments. Checks use sample HTTP requests and simulated dependencies.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

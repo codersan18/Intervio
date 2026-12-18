@@ -263,8 +263,8 @@
     }
   }
 
-  async function checkNextJs(code, problem) {
-    const result = await window.Runner.run('js', window.NextPractice.payload(code, problem));
+  async function checkJavaScriptPractice(code, problem) {
+    const result = await window.Runner.run('js', window.practiceTestPayload(code, problem));
     if (result.ok) {
       result.results = result.results.map((entry, index) => ({
         ...entry, label: problem.tests[index].label,
@@ -342,7 +342,7 @@
       button: 'Check styles', checksTitle: 'Style checks',
     },
     nextjs: {
-      name: 'Next.js', problems: window.NextPractice.problems, grade: checkNextJs,
+      name: 'Next.js', problems: window.NextPractice, grade: checkJavaScriptPractice,
       description: 'Practice App Router functions in JavaScript with sample route data, requests and mock server services.',
       button: 'Run checks', checksTitle: 'Behavior checks',
     },
@@ -350,6 +350,11 @@
       name: 'Spring Boot', problems: window.SpringPractice.problems, grade: window.SpringPractice.grade,
       description: 'Edit application.properties and check Spring Boot configuration requirements in the browser.',
       button: 'Check configuration', checksTitle: 'Configuration checks',
+    },
+    'api-design': {
+      name: 'REST APIs & Microservices', problems: window.ApiPractice, grade: checkJavaScriptPractice,
+      description: 'Practice HTTP handlers and service logic with sample requests, responses and simulated dependencies.',
+      button: 'Run checks', checksTitle: 'Behavior checks',
     },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);

@@ -461,22 +461,27 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  console.log('Next.js practice');
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice.problems, ...win.SpringPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
-  for (const p of win.NextPractice.problems) {
-    checks++;
-    const run = (code) => runJsWorker(win.NextPractice.payload(code, p));
-    const solution = await run(p.solution.nextjs);
-    if (!solution.ok) fail(`${p.id}: ${solution.error}`);
-    else solution.results.forEach((result, i) => {
-      if (!result.pass) fail(`${p.id}: ${p.tests[i].label}: got ${JSON.stringify(result.error ?? result.got)}, expected ${JSON.stringify(result.expected)}`);
-    });
-    const starter = await run(p.starter.nextjs);
-    if (!starter.ok || starter.results.every(result => result.pass)) fail(`${p.id}: starter must run and fail at least one check`);
-    console.log(`  ✓ ${p.id}`);
+  for (const [label, topic, problems] of [
+    ['Next.js', 'nextjs', win.NextPractice],
+    ['REST APIs & Microservices', 'api-design', win.ApiPractice],
+  ]) {
+    console.log(label + ' practice');
+    for (const p of problems) {
+      checks++;
+      const run = code => runJsWorker(win.practiceTestPayload(code, p));
+      const solution = await run(p.solution[topic]);
+      if (!solution.ok) fail(`${p.id}: ${solution.error}`);
+      else solution.results.forEach((result, i) => {
+        if (!result.pass) fail(`${p.id}: ${p.tests[i].label}: got ${JSON.stringify(result.error ?? result.got)}, expected ${JSON.stringify(result.expected)}`);
+      });
+      const starter = await run(p.starter[topic]);
+      if (!starter.ok || starter.results.every(result => result.pass)) fail(`${p.id}: starter must run and fail at least one check`);
+      console.log(`  ✓ ${p.id}`);
+    }
   }
 
   console.log('Spring Boot practice');

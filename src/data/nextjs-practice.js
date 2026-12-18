@@ -202,15 +202,5 @@
     },
   ];
 
-  window.NextPractice = {
-    problems,
-    payload(code, problem) {
-      return {
-        mode: 'test',
-        code: code + '\n;\n' + problem.harness,
-        fnName: 'checkPractice',
-        tests: problem.tests,
-      };
-    },
-  };
+  window.NextPractice = problems;
 })();
