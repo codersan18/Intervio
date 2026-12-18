@@ -78,6 +78,8 @@ The **REST APIs & Microservices** tab has six JavaScript exercises covering reso
 
 The **PostgreSQL** tab has six SQL exercises covering JSONB, latest-row selection, joins, window functions, upserts and conditional updates. PGlite runs the statements against fresh PostgreSQL fixtures in the browser and checks returned rows and stored changes.
 
+The **MongoDB** tab has six JSON filter and aggregation exercises covering nested fields, arrays, missing values, grouping, unwinding and joins. Mingo evaluates the MongoDB query operators against in-memory sample collections in the browser.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

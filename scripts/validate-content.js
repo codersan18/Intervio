@@ -461,7 +461,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -511,6 +511,25 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     }
     const starter = await grade(problem.starter.postgresql);
     if (starter.results.some(result => result.error) || starter.results.every(result => result.pass)) {
+      fail(`${problem.id}: starter must run and fail at least one check`);
+    }
+    console.log(`  ✓ ${problem.id}`);
+  }
+
+  console.log('MongoDB practice');
+  const mingo = require('mingo');
+  const mongoChecker = fs.readFileSync(path.join(root, 'src', 'workers', 'mongo-check.js'), 'utf8');
+  const checkMongo = vm.runInNewContext(mongoChecker + '\ncheckMongo', { structuredClone });
+  for (const problem of win.MongoPractice) {
+    checks++;
+    const grade = code => checkMongo(mingo, code, problem);
+    const solution = grade(problem.solution.mongodb);
+    if (!solution.ok) fail(`${problem.id}: ${solution.error}`);
+    else for (const result of solution.results) {
+      if (!result.pass) fail(`${problem.id}: ${result.label}: got ${JSON.stringify(result.error ?? result.got)}, expected ${JSON.stringify(result.expected)}`);
+    }
+    const starter = grade(problem.starter.mongodb);
+    if (!starter.ok || starter.results.some(result => result.error) || starter.results.every(result => result.pass)) {
       fail(`${problem.id}: starter must run and fail at least one check`);
     }
     console.log(`  ✓ ${problem.id}`);

@@ -363,6 +363,13 @@
       description: 'Write one PostgreSQL statement and check its results against sample tables.',
       button: 'Run checks', checksTitle: 'SQL checks', fixtureTitle: 'Schema and sample data',
     },
+    mongodb: {
+      name: 'MongoDB', problems: window.MongoPractice,
+      grade: (code, { kind, tests }, onStatus) =>
+        window.Runner.run('mongodb', { code, problem: { kind, tests } }, onStatus),
+      description: 'Write MongoDB filters and aggregation pipelines as JSON and check them against sample documents in the browser.',
+      button: 'Run checks', checksTitle: 'Query checks', fixtureTitle: 'Sample documents',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };
