@@ -263,6 +263,16 @@
     }
   }
 
+  async function checkNextJs(code, problem) {
+    const result = await window.Runner.run('js', window.NextPractice.payload(code, problem));
+    if (result.ok) {
+      result.results = result.results.map((entry, index) => ({
+        ...entry, label: problem.tests[index].label,
+      }));
+    }
+    return result;
+  }
+
   function renderRun(out, res, { expected } = {}) {
     const parts = [];
     if (res.table) {
@@ -330,6 +340,11 @@
       name: 'CSS', problems: window.CSS_PROBLEMS, grade: checkCss,
       description: 'Write CSS for the supplied HTML and check the resulting styles and layout.',
       button: 'Check styles', checksTitle: 'Style checks',
+    },
+    nextjs: {
+      name: 'Next.js', problems: window.NextPractice.problems, grade: checkNextJs,
+      description: 'Practice App Router functions in JavaScript with sample route data, requests and mock server services.',
+      button: 'Run checks', checksTitle: 'Behavior checks',
     },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
@@ -915,7 +930,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
     problem({ id, filter = 'All' }) {
       const p = allProblems.find(problem => problem.id === id);
       if (!p) return go('practice');
-      const topic = p.starter.css !== undefined ? 'css' : p.starter.html !== undefined ? 'html' : 'algorithms';
+      const topic = Object.keys(practiceTopics).find(id => p.starter[id] !== undefined) || 'algorithms';
       const { name, grade, button, checksTitle } = practiceTopics[topic];
       let lang = grade ? topic : Store.data.lastLang || 'js';
       const dk = () => `problem:${p.id}:${lang}`;
@@ -966,7 +981,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
       const paintLang = () => {
         $$('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
         $('#examples').innerHTML = grade
-          ? `<ul>${p.checks.map(([label]) => `<li>${esc(label)}</li>`).join('')}</ul>`
+          ? `<ul>${(p.checks?.map(([label]) => label) ?? p.tests.map(test => test.label)).map(label => `<li>${esc(label)}</li>`).join('')}</ul>`
           : p.tests.slice(0, 2).map(t =>
             `<pre><code>${esc(p.fn[lang])}(${esc(t.args.map(a => JSON.stringify(a)).join(', '))})\n→ ${esc(JSON.stringify(t.expected))}</code></pre>`).join('');
       };
@@ -1002,7 +1017,9 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
         out.innerHTML = (res.output ? `<div class="hint">Console:\n${esc(res.output)}\n\n</div>` : '') +
           `<div class="${all ? 'ok' : 'err'}"><b>${all ? `✔ All ${grade ? 'checks' : 'tests'} passed!` : `${passed}/${res.results.length} ${grade ? 'checks' : 'tests'} passed`}</b></div>` +
           res.results.map((r, i) => grade
-            ? `<div class="test-row"><span class="${r.pass ? 'ok' : 'err'}">${r.pass ? '✔ Pass' : '✖ Fix'}</span> ${esc(r.label)}</div>`
+            ? `<div class="test-row"><span class="${r.pass ? 'ok' : 'err'}">${r.pass ? '✔ Pass' : '✖ Fix'}</span> ${esc(r.label)}` +
+              (!r.pass && r.expected !== undefined ? `<div>Expected <b>${esc(JSON.stringify(r.expected))}</b>, ${r.error ? `<span class="err">${esc(r.error)}</span>` : `got <b>${esc(JSON.stringify(r.got))}</b>`}</div>` : '') +
+              '</div>'
             : `<div class="test-row"><span class="${r.pass ? 'ok' : 'err'}">${r.pass ? '✔' : '✖'} Test ${i + 1}</span>  ` +
             `<span class="hint">${esc(p.fn[testedLang])}(${esc(r.args.map(a => JSON.stringify(a)).join(', '))})</span>` +
             (r.pass ? '' : `<div>expected <b>${esc(JSON.stringify(r.expected))}</b>, ${r.error ? `<span class="err">error: ${esc(r.error)}</span>` : `got <b>${esc(JSON.stringify(r.got))}</b>`}</div>`) +
