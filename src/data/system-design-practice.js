@@ -44,7 +44,11 @@
         '    }\n' +
         '    return null;\n' +
         '  };\n}\n',
-      'function checkPractice(servers, snapshots) {\n  const next = createBalancer(servers);\n  return snapshots.map(healthy => next(healthy));\n}', [
+      'function checkPractice(servers, snapshots) {\n  const next = createBalancer(servers);\n' +
+        '  return snapshots.map(healthy => {\n' +
+        '    const target = next(healthy);\n' +
+        '    if (target === undefined) throw new Error("Return null when no server is healthy.");\n' +
+        '    return target;\n  });\n}', [
         test('Cycles through healthy servers in configured order', [['a', 'b', 'c'], [
           ['c', 'b', 'a'], ['a', 'b', 'c'], ['a', 'b', 'c'], ['a', 'b', 'c'],
         ]], ['a', 'b', 'c', 'a']),
@@ -77,7 +81,11 @@
         '  const read = createCache(key => { loads.push(key); return source.get(key) ?? null; }, ttl);\n' +
         '  for (const [action, key, value] of changes) {\n' +
         '    if (action === "set") source.set(key, value);\n' +
-        '    else output.push(read(key, value));\n' +
+        '    else {\n' +
+        '      const result = read(key, value);\n' +
+        '      if (result === undefined) throw new Error("Return null when a key is absent.");\n' +
+        '      output.push(result);\n' +
+        '    }\n' +
         '  }\n' +
         '  return [output, loads];\n}', [
         test('Refreshes at expiry and does not slide the TTL on a hit', [[['item', 'v1']], 1000, [
@@ -140,6 +148,7 @@
       'function checkPractice(entries, position) {\n' +
         '  const ring = entries.map(([position, node]) => ({ position, node }));\n' +
         '  const owner = routePartition(ring, position);\n' +
+        '  if (owner === undefined) throw new Error("Return null when the ring is empty.");\n' +
         '  return [owner, ring.map(entry => entry.position)];\n}', [
         test('Includes an exact match on a ring boundary', [[[700, 'C'], [100, 'A'], [400, 'B']], 400],
           ['B', [700, 100, 400]]),
@@ -162,7 +171,11 @@
         '  const latest = available.reduce((best, reply) => reply.version > best.version ? reply : best);\n' +
         '  return { ok: true, version: latest.version, value: latest.value };\n}\n',
       'function checkPractice(replies, required) {\n' +
-        '  const result = readQuorum(replies, required);\n  return [result.ok, result.version, result.value];\n}', [
+        '  const result = readQuorum(replies, required);\n' +
+        '  if (result?.version === undefined || result.value === undefined) {\n' +
+        '    throw new Error("Return both version and value fields, using null where specified.");\n' +
+        '  }\n' +
+        '  return [result.ok, result.version, result.value];\n}', [
         test('Uses the highest version across all available responses', [[
           { version: 3, value: 'old' }, { version: 9, value: 'newer' }, { version: 10, value: 'latest' },
         ], 2], [true, 10, 'latest']),
