@@ -433,6 +433,11 @@
       description: 'Write functions using Node.js core modules and test them in the browser with a simulated file system.',
       button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'Example and sample data',
     },
+    'system-design': {
+      name: 'System Design', problems: window.SystemDesignPractice.problems, grade: checkJavaScriptPractice,
+      description: 'Implement system design building blocks in JavaScript and test them against simulated workloads.',
+      button: 'Run checks', checksTitle: 'Scenario checks', fixtureTitle: 'Sample scenario',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };
