@@ -410,6 +410,11 @@
       description: 'Write a C# return statement and check it against sample inputs. The browser supports the expressions and .NET methods used in these exercises.',
       button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'C# method and example',
     },
+    golang: {
+      name: 'Go', problems: window.GoPractice.problems, grade: window.GoPractice.grade,
+      description: 'Write a Go return statement and check it against sample inputs. The browser supports the expressions and package functions used in these exercises.',
+      button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'Go function and example',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };

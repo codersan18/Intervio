@@ -1,4 +1,4 @@
-// Parse the return statements used by Java and C# practice. The result is data, never executable JavaScript.
+// Parse the return statements used by Java, C# and Go practice without executing submitted code.
 (() => {
   const precedence = new Map([
     ['??', 1], ['||', 2], ['&&', 3], ['==', 4], ['!=', 4], ['<', 5], ['<=', 5], ['>', 5], ['>=', 5],
@@ -9,13 +9,21 @@
 
   function parse(code, language) {
     const csharp = language === 'C#';
+    const go = language === 'Go';
     const scanner = /\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\r\n]|\\["\\bfnrt])*"|[a-zA-Z_$][\w$]*|0|[1-9]\d*|\?\?|\?\.|=>|&&|\|\||==|!=|<=|>=|[+\-*/%!?^=:<>()[\].,;]/y;
     const tokens = [];
+    let previousEnd = 0;
     while (scanner.lastIndex < code.length) {
       const start = scanner.lastIndex;
       const match = scanner.exec(code);
       if (!match) throw new Error('Unsupported ' + language + ' syntax at character ' + (start + 1) + '.');
-      if (!/^\s|^\/[/*]/.test(match[0])) tokens.push(match[0]);
+      if (/^\s|^\/[/*]/.test(match[0])) continue;
+      if (go && /\n/.test(code.slice(previousEnd, start)) &&
+        /^(?:[\w$]+|".*"|[)\]])$/.test(tokens.at(-1) ?? '')) {
+        tokens.push(';');
+      }
+      tokens.push(match[0]);
+      previousEnd = scanner.lastIndex;
     }
     let position = 0;
     const peek = () => tokens[position];
@@ -25,6 +33,18 @@
       return true;
     };
     const expect = token => { if (!take(token)) throw syntax('Expected ' + token, peek()); };
+
+    function readArguments() {
+      const args = [];
+      if (peek() !== ')') {
+        do {
+          if (go && peek() === ')' && args.length) break;
+          args.push(expression());
+        } while (take(','));
+      }
+      expect(')');
+      return args;
+    }
 
     function prefix() {
       const token = peek();
@@ -42,12 +62,14 @@
         node = ['string', JSON.parse(token)];
       } else if (/^\d+$/.test(token)) {
         position++;
-        const value = Number(token);
-        if (value > 2147483647) throw syntax('Use a 32-bit int literal', token);
+        const value = go ? BigInt(token) : Number(token);
+        if (go ? value > 9223372036854775807n : value > 2147483647) {
+          throw syntax(go ? 'Use a 64-bit int literal' : 'Use a 32-bit int literal', token);
+        }
         node = ['literal', value];
-      } else if (['true', 'false', 'null'].includes(token)) {
+      } else if (['true', 'false', go ? 'nil' : 'null'].includes(token)) {
         position++;
-        node = ['literal', { true: true, false: false, null: null }[token]];
+        node = ['literal', { true: true, false: false, null: null, nil: null }[token]];
       } else if (identifier.test(token ?? '')) {
         position++;
         node = ['name', token];
@@ -58,22 +80,21 @@
         const optional = csharp && take('?.');
         if (!optional && take('[')) {
           const indexKind = csharp && take('^') ? 'indexFromEnd' : 'index';
-          node = [indexKind, node, expression()];
+          const start = go && peek() === ':' ? null : expression();
+          if (go && take(':')) node = ['slice', node, start, peek() === ']' ? null : expression()];
+          else node = [indexKind, node, start];
           expect(']');
         } else if (optional || take('.')) {
           const name = peek();
           if (!identifier.test(name ?? '')) throw syntax('Expected a field or method name', name);
           position++;
           if (take('(')) {
-            const args = [];
-            if (!take(')')) {
-              do { args.push(expression()); } while (take(','));
-              expect(')');
-            }
-            node = ['call', node, name, args, optional];
+            node = ['call', node, name, readArguments(), optional];
           } else {
             node = ['field', node, name, optional];
           }
+        } else if (go && take('(')) {
+          node = ['invoke', node, readArguments()];
         } else {
           return node;
         }
@@ -95,7 +116,7 @@
         const op = tokens[position++];
         left = ['binary', op, left, expression(precedence.get(op) + Number(op !== '??'))];
       }
-      if (minimum === 0 && take('?')) {
+      if (!go && minimum === 0 && take('?')) {
         const yes = expression();
         expect(':');
         left = ['condition', left, yes, expression()];
@@ -105,7 +126,8 @@
 
     expect('return');
     const tree = expression();
-    expect(';');
+    if (go) take(';');
+    else expect(';');
     if (peek() !== undefined) throw syntax('Write one return statement', peek());
     return tree;
   }

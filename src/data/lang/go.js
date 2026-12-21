@@ -1,4 +1,4 @@
-// Go: full course. Practice = code challenges (Go cannot run in this browser sandbox).
+// The Go lessons include code-reading questions.
 addQuiz('go-basics', [
   Q('What does this print?', ['0', '1', 'Compile error', 'panic'], 0, 'A value receiver works on a copy, so the original c is unchanged.', 'type C struct{ n int }\nfunc (c C) Inc() { c.n++ }\n\nc := C{}\nc.Inc()\nfmt.Println(c.n)'),
   Q('What does this print?', ['1', '0', 'Compile error', 'panic'], 0, 'A pointer receiver modifies the original (Go takes &c automatically).', 'type C struct{ n int }\nfunc (c *C) Inc() { c.n++ }\n\nc := C{}\nc.Inc()\nfmt.Println(c.n)'),

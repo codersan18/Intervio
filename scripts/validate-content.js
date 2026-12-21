@@ -11,7 +11,7 @@ const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'src', 'index.html'), 'utf8');
 const dataFiles = [...html.matchAll(/<script src="((?:data|vendor)\/[^"]+)"/g)].map(m => m[1]);
 // As in a browser, `window` is the global object, so content files can call helpers like addTrack() directly.
-const ctx = vm.createContext({});
+const ctx = vm.createContext({ TextEncoder });
 ctx.window = ctx;
 const win = ctx;
 for (const f of dataFiles) vm.runInContext(fs.readFileSync(path.join(root, 'src', f), 'utf8'), ctx, { filename: f });
@@ -232,6 +232,46 @@ public static string[] Run() => new string[] { ${calls.join(', ')} };
     if (compiler.error?.code === 'ENOENT') return { skipped: true };
     if (compiler.status !== 0) return { error: compiler.stderr || compiler.error?.message || 'C# compiler exited unsuccessfully' };
     return { outputs: compiler.stdout.trim().split(/\r?\n/) };
+  } finally {
+    fs.rmSync(file, { force: true });
+    fs.rmdirSync(dir);
+  }
+}
+
+// Compile only the built-in reference answers and starters, using the standard library offline.
+function runGoPractice(items) {
+  const compiler = spawnSync('go', ['version'], { encoding: 'utf8' });
+  if (compiler.error?.code === 'ENOENT') return { skipped: true };
+  if (compiler.status !== 0) return { error: compiler.stderr || compiler.error?.message || 'Go is unavailable' };
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'intervio-go-'));
+  const file = path.join(dir, 'practice.go');
+  try {
+    fs.writeFileSync(file, `package main
+import ("errors"; "fmt"; "reflect"; "slices"; "unicode/utf8")
+
+var errMissing = errors.New("missing")
+var errLookalike = errors.New("missing")
+var errDenied = errors.New("denied")
+
+${items.map(item => item.method).join('\n')}
+
+func check(run func() any, want any) (result string) {
+    defer func() { if recover() != nil { result = "E" } }()
+    if reflect.DeepEqual(run(), want) { return "1" }
+    return "0"
+}
+
+func main() {
+${items.map(item => item.body).join('\n')}
+}
+`);
+    const result = spawnSync('go', ['run', file], {
+      cwd: dir,
+      env: { ...process.env, GOTOOLCHAIN: 'local', GO111MODULE: 'off', GOPROXY: 'off', CGO_ENABLED: '0' },
+      encoding: 'utf8', timeout: 120000,
+    });
+    if (result.status !== 0) return { error: result.stderr || result.error?.message || 'Go exited unsuccessfully' };
+    return { outputs: result.stdout.trim().split(/\r?\n/) };
   } finally {
     fs.rmSync(file, { force: true });
     fs.rmdirSync(dir);
@@ -493,7 +533,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -739,6 +779,50 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
       ? [] : [`${id}: .NET got ${nativeCsharp.outputs[i]}, browser checks got ${expected}`]);
     mismatches.forEach(fail);
     if (!mismatches.length) console.log(`  - .NET matched the browser checks for ${csharpSubmissions.length} C# practice submissions`);
+  }
+
+  console.log('Go practice');
+  const goPractice = win.GoPractice;
+  const goSubmissions = [];
+  for (const problem of goPractice.problems) {
+    checks++;
+    for (const variant of ['solution', 'starter']) {
+      const code = problem[variant].golang;
+      const result = goPractice.grade(code, problem);
+      if (!result.ok) {
+        fail(`${problem.id} ${variant}: ${result.error}`);
+        continue;
+      }
+      if (variant === 'solution') {
+        for (const check of result.results) {
+          if (!check.pass) fail(`${problem.id}: ${check.label}: got ${JSON.stringify(check.error ?? check.got)}, expected ${JSON.stringify(check.expected)}`);
+        }
+      } else if (result.results.every(check => check.pass)) {
+        fail(`${problem.id}: starter must fail at least one check`);
+      }
+      const name = 'submission' + goSubmissions.length;
+      const calls = problem.tests.map(test => {
+        const call = goPractice.invocation(problem, test).replace(problem.name, name);
+        const expected = goPractice.goValue(problem.returnType, test.expected);
+        return `check(func() any { return ${call} }, ${expected})`;
+      });
+      goSubmissions.push({
+        id: problem.id + ' ' + variant,
+        method: `${problem.signature.replace(problem.name, name)} {\n${code}\n}`,
+        body: `fmt.Println(${calls.join(' + ')})`,
+        expected: result.results.map(check => check.pass ? '1' : check.error ? 'E' : '0').join(''),
+      });
+    }
+    console.log(`  ✓ ${problem.id}`);
+  }
+  const nativeGo = runGoPractice(goSubmissions);
+  if (nativeGo.skipped) console.log('  - Go practice compiler comparison skipped (Go unavailable)');
+  else if (nativeGo.error) fail(`Go practice did not compile or run:\n${nativeGo.error}`);
+  else {
+    const mismatches = goSubmissions.flatMap(({ id, expected }, i) => nativeGo.outputs[i] === expected
+      ? [] : [`${id}: Go got ${nativeGo.outputs[i]}, browser checks got ${expected}`]);
+    mismatches.forEach(fail);
+    if (!mismatches.length) console.log(`  - Go compiler matched the browser checks for ${goSubmissions.length} Go practice submissions`);
   }
 
   console.log('Interview bank');
