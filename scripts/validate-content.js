@@ -461,7 +461,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -604,6 +604,21 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
       if (!result.pass) fail(`${problem.id}: ${result.label}`);
     }
     const starter = win.CloudPractice.grade(problem.starter.cloud, problem);
+    if (!starter.ok || starter.results.every(result => result.pass)) {
+      fail(`${problem.id}: starter must parse and fail at least one check`);
+    }
+    console.log(`  ✓ ${problem.id}`);
+  }
+
+  console.log('CI/CD practice');
+  for (const problem of win.CicdPractice.problems) {
+    checks++;
+    const solution = win.CicdPractice.grade(problem.solution.cicd, problem);
+    if (!solution.ok) fail(`${problem.id}: ${solution.error}`);
+    else for (const result of solution.results) {
+      if (!result.pass) fail(`${problem.id}: ${result.label}`);
+    }
+    const starter = win.CicdPractice.grade(problem.starter.cicd, problem);
     if (!starter.ok || starter.results.every(result => result.pass)) {
       fail(`${problem.id}: starter must parse and fail at least one check`);
     }

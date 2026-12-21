@@ -395,6 +395,11 @@
       description: 'Edit AWS CloudFormation YAML and Azure ARM JSON, with automatic template checks in the browser.',
       button: 'Check template', checksTitle: 'Template checks', fixtureTitle: 'Sample context',
     },
+    cicd: {
+      name: 'CI/CD', problems: window.CicdPractice.problems, grade: window.CicdPractice.grade,
+      description: 'Edit GitHub Actions YAML and check workflow triggers, jobs, and steps in the browser.',
+      button: 'Check workflow', checksTitle: 'Workflow checks', fixtureTitle: 'Sample context',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };

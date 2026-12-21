@@ -90,6 +90,8 @@ The **Kubernetes** tab has six YAML exercises covering Deployments, Services, HT
 
 The **AWS & Azure** tab has three CloudFormation YAML exercises for S3, SQS and CloudWatch and three ARM JSON exercises for Azure Storage, network security groups and Log Analytics. Checks run in the browser without cloud credentials or resource creation.
 
+The **CI/CD** tab has six GitHub Actions YAML exercises covering branch triggers, npm caching and test steps, build matrices, artifacts, staging deployment gates and concurrency. The browser checks workflow configuration without running any jobs.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 
