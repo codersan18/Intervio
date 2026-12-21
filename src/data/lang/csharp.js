@@ -1,4 +1,4 @@
-// C# & .NET: full course. Practice = code challenges (C# cannot run in this browser sandbox).
+// The C# & .NET lessons include code-reading questions.
 addQuiz('cs-basics', [
   Q('What does this print?', ['1', '2', '0', 'Compile error'], 0, 'Structs are value types — b is a copy, so changing it does not affect a.', 'struct P { public int X; }\nvar a = new P { X = 1 };\nvar b = a;\nb.X = 2;\nConsole.WriteLine(a.X);'),
   Q('What does this print?', ['2', '1', '0', 'Compile error'], 0, 'Classes are reference types — a and b point to the same object.', 'class P { public int X; }\nvar a = new P { X = 1 };\nvar b = a;\nb.X = 2;\nConsole.WriteLine(a.X);'),

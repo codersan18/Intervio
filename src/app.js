@@ -405,6 +405,11 @@
       description: 'Write a Java return statement and check it against sample inputs. The browser supports the expressions and methods used in these exercises.',
       button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'Java method and example',
     },
+    csharp: {
+      name: 'C# & .NET', problems: window.CsharpPractice.problems, grade: window.CsharpPractice.grade,
+      description: 'Write a C# return statement and check it against sample inputs. The browser supports the expressions and .NET methods used in these exercises.',
+      button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'C# method and example',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };

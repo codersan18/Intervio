@@ -206,6 +206,38 @@ ${runs}
   return { outputs: r.stdout.split('\u0000').slice(0, items.length).map(o => o.replace(/\\n/g, '\n')) };
 }
 
+// PowerShell's Add-Type uses the .NET compiler. This runs only the built-in reference and starter code.
+function runCsharpPractice(items) {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'intervio-csharp-'));
+  const file = path.join(dir, 'Practice.cs');
+  try {
+    const classes = items.map(({ method, body }, i) =>
+      `static class C${i} {\n${method}\npublic static string Run() {\nvar result = new StringBuilder();\n${body}\nreturn result.ToString();\n}\n}`);
+    const calls = items.map((_, i) => `C${i}.Run()`);
+    fs.writeFileSync(file, `#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+public static class IntervioCsharpPractice {
+${classes.join('\n')}
+public static string[] Run() => new string[] { ${calls.join(', ')} };
+}`);
+    const compiler = spawnSync('pwsh', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+      'Add-Type -Path $env:INTERVIO_CSHARP_FIXTURES -ErrorAction Stop; [IntervioCsharpPractice]::Run()'], {
+      env: { ...process.env, INTERVIO_CSHARP_FIXTURES: file },
+      encoding: 'utf8', timeout: 60000,
+    });
+    if (compiler.error?.code === 'ENOENT') return { skipped: true };
+    if (compiler.status !== 0) return { error: compiler.stderr || compiler.error?.message || 'C# compiler exited unsuccessfully' };
+    return { outputs: compiler.stdout.trim().split(/\r?\n/) };
+  } finally {
+    fs.rmSync(file, { force: true });
+    fs.rmdirSync(dir);
+  }
+}
+
 const PY_DOC_RUNNER = `
 import ast, asyncio, sys
 code = compile(sys.argv[1], '<exec>', 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
@@ -461,7 +493,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -667,6 +699,47 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
       if (!mismatches.length) console.log(`  - JDK matched the browser checks for ${javaSnippets.length} Java practice submissions`);
     }
   } else console.log('  - Java practice JDK comparison skipped (javac and java unavailable)');
+
+  console.log('C# & .NET practice');
+  const csharpPractice = win.CsharpPractice;
+  const csharpSubmissions = [];
+  for (const problem of csharpPractice.problems) {
+    checks++;
+    for (const variant of ['solution', 'starter']) {
+      const code = problem[variant].csharp;
+      const result = csharpPractice.grade(code, problem);
+      if (!result.ok) {
+        fail(`${problem.id} ${variant}: ${result.error}`);
+        continue;
+      }
+      if (variant === 'solution') {
+        for (const check of result.results) {
+          if (!check.pass) fail(`${problem.id}: ${check.label}: got ${JSON.stringify(check.error ?? check.got)}, expected ${JSON.stringify(check.expected)}`);
+        }
+      } else if (result.results.every(check => check.pass)) {
+        fail(`${problem.id}: starter must fail at least one check`);
+      }
+      const body = problem.tests.map(test => {
+        const call = csharpPractice.invocation(problem, test);
+        const expected = csharpPractice.csharpValue(problem.returnType, test.expected);
+        return `try { result.Append(object.Equals(${call}, ${expected}) ? '1' : '0'); } catch (Exception) { result.Append('E'); }`;
+      });
+      csharpSubmissions.push({
+        id: problem.id + ' ' + variant, method: `${problem.signature} {\n${code}\n}`, body: body.join('\n'),
+        expected: result.results.map(check => check.pass ? '1' : check.error ? 'E' : '0').join(''),
+      });
+    }
+    console.log(`  ✓ ${problem.id}`);
+  }
+  const nativeCsharp = runCsharpPractice(csharpSubmissions);
+  if (nativeCsharp.skipped) console.log('  - C# practice .NET comparison skipped (PowerShell 7 unavailable)');
+  else if (nativeCsharp.error) fail(`C# practice did not compile or run with .NET:\n${nativeCsharp.error}`);
+  else {
+    const mismatches = csharpSubmissions.flatMap(({ id, expected }, i) => nativeCsharp.outputs[i] === expected
+      ? [] : [`${id}: .NET got ${nativeCsharp.outputs[i]}, browser checks got ${expected}`]);
+    mismatches.forEach(fail);
+    if (!mismatches.length) console.log(`  - .NET matched the browser checks for ${csharpSubmissions.length} C# practice submissions`);
+  }
 
   console.log('Interview bank');
   for (const role of win.INTERVIEW_ROLES) {

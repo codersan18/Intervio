@@ -94,6 +94,8 @@ The **CI/CD** tab has six GitHub Actions YAML exercises covering branch triggers
 
 The **Java** tab has six return-expression exercises on integer ranges, string comparison and normalization, map defaults, arrays and list frequency. Checks use a subset of Java expressions in the browser, and the content validator compares the built-in answers with the JDK.
 
+The **C# & .NET** tab has six return-expression exercises on integer division, nullable strings, ordinal prefix matching, dictionary defaults, array indexing and LINQ. The browser checks the supported expressions against sample inputs, and the content validator compares the built-in answers with the .NET compiler when PowerShell 7 is available.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

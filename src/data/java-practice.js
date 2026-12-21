@@ -1,101 +1,6 @@
 // Interpret the Java return-expression subset used by these exercises. No submitted code is eval'd.
 (() => {
-  const precedence = new Map([
-    ['||', 1], ['&&', 2], ['==', 3], ['!=', 3], ['<', 4], ['<=', 4], ['>', 4], ['>=', 4],
-    ['+', 5], ['-', 5], ['*', 6], ['/', 6], ['%', 6],
-  ]);
-  const identifier = /^[a-zA-Z_$][\w$]*$/;
-  const syntax = (message, token) => new Error(message + (token ? ' Near ' + token + '.' : '.'));
-
-  function parse(code) {
-    const scanner = /\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\r\n]|\\["\\bfnrt])*"|[a-zA-Z_$][\w$]*|0|[1-9]\d*|&&|\|\||==|!=|<=|>=|[+\-*/%!?=:<>()[\].,;]/y;
-    const tokens = [];
-    while (scanner.lastIndex < code.length) {
-      const start = scanner.lastIndex;
-      const match = scanner.exec(code);
-      if (!match) throw new Error('Unsupported Java syntax at character ' + (start + 1) + '.');
-      if (!/^\s|^\/[/*]/.test(match[0])) tokens.push(match[0]);
-    }
-    let position = 0;
-    const peek = () => tokens[position];
-    const take = token => {
-      if (peek() !== token) return false;
-      position++;
-      return true;
-    };
-    const expect = token => { if (!take(token)) throw syntax('Expected ' + token, peek()); };
-
-    function prefix() {
-      const token = peek();
-      let node;
-      if (['!', '+', '-'].includes(token)) {
-        position++;
-        return ['unary', token, prefix()];
-      }
-      if (take('(')) {
-        node = expression();
-        expect(')');
-      } else if (token?.startsWith('"')) {
-        position++;
-        node = ['string', JSON.parse(token)];
-      } else if (/^\d+$/.test(token)) {
-        position++;
-        const value = Number(token);
-        if (value > 2147483647) throw syntax('Use a 32-bit int literal', token);
-        node = ['literal', value];
-      } else if (['true', 'false', 'null'].includes(token)) {
-        position++;
-        node = ['literal', { true: true, false: false, null: null }[token]];
-      } else if (identifier.test(token ?? '')) {
-        position++;
-        node = ['name', token];
-      } else {
-        throw syntax('Expected a Java expression', token);
-      }
-      for (;;) {
-        if (take('[')) {
-          node = ['index', node, expression()];
-          expect(']');
-        } else if (take('.')) {
-          const name = peek();
-          if (!identifier.test(name ?? '')) throw syntax('Expected a field or method name', name);
-          position++;
-          if (take('(')) {
-            const args = [];
-            if (!take(')')) {
-              do { args.push(expression()); } while (take(','));
-              expect(')');
-            }
-            node = ['call', node, name, args];
-          } else {
-            node = ['field', node, name];
-          }
-        } else {
-          return node;
-        }
-      }
-    }
-
-    function expression(minimum = 1) {
-      let left = prefix();
-      while ((precedence.get(peek()) ?? 0) >= minimum) {
-        const op = tokens[position++];
-        left = ['binary', op, left, expression(precedence.get(op) + 1)];
-      }
-      if (minimum === 1 && take('?')) {
-        const yes = expression();
-        expect(':');
-        left = ['condition', left, yes, expression()];
-      }
-      return left;
-    }
-
-    expect('return');
-    const tree = expression();
-    expect(';');
-    if (peek() !== undefined) throw syntax('Write one return statement', peek());
-    return tree;
-  }
+  const { parse, integerOperation } = window.ReturnPractice;
 
   class JavaString {
     constructor(value) { this.value = value; }
@@ -191,20 +96,7 @@
       else equal = left === right;
       return op === '==' ? equal : !equal;
     }
-    const a = int(left), b = int(right);
-    switch (op) {
-      case '+': return (a + b) | 0;
-      case '-': return (a - b) | 0;
-      case '*': return Math.imul(a, b);
-      case '/':
-      case '%':
-        if (b === 0) throw new Error('Division by zero.');
-        return (op === '/' ? a / b : a % b) | 0;
-      case '<': return a < b;
-      case '<=': return a <= b;
-      case '>': return a > b;
-      case '>=': return a >= b;
-    }
+    return integerOperation(op, int(left), int(right));
   }
 
   function evaluate(tree, scope, literals) {
@@ -248,7 +140,7 @@
   function grade(code, problem) {
     if (code.length > 2400) return { ok: false, error: 'Use one return statement of up to 2,400 characters.' };
     let tree;
-    try { tree = parse(code); } catch (error) { return { ok: false, error: error.message }; }
+    try { tree = parse(code, 'Java'); } catch (error) { return { ok: false, error: error.message }; }
     return {
       ok: true,
       results: problem.tests.map(({ label, args, expected }) => {
