@@ -84,6 +84,8 @@ The **Git** tab has six exercises on staging, unstaging, selective commits, bran
 
 The **Linux & Bash** tab has six exercises on searching logs, reading recent lines, sorting and removing duplicates, counting matches, extracting fields and appending to a file. A simulated shell checks command output and report contents against sample files in the browser.
 
+The **Docker** tab has six Dockerfile exercises covering a Node.js service, dependency caching, non-root users, default arguments, HTTP health checks and multi-stage builds. The browser checks instructions and ordering without building images.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

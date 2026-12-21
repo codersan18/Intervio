@@ -380,6 +380,11 @@
       description: 'Practice shell commands and check their output and file changes against sample files in the browser.',
       button: 'Run checks', checksTitle: 'Shell checks', fixtureTitle: 'Sample files',
     },
+    docker: {
+      name: 'Docker', problems: window.DockerPractice.problems, grade: window.DockerPractice.grade,
+      description: 'Edit Dockerfiles and check their instructions and ordering in the browser.',
+      button: 'Check Dockerfile', checksTitle: 'Dockerfile checks', fixtureTitle: 'Sample build context',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };

@@ -461,7 +461,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -561,6 +561,21 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     const starter = win.LinuxPractice.grade(problem.starter.linux, problem);
     if (!starter.ok || starter.results.every(result => result.pass)) {
       fail(`${problem.id}: starter must run and fail at least one check`);
+    }
+    console.log(`  ✓ ${problem.id}`);
+  }
+
+  console.log('Docker practice');
+  for (const problem of win.DockerPractice.problems) {
+    checks++;
+    const solution = win.DockerPractice.grade(problem.solution.docker, problem);
+    if (!solution.ok) fail(`${problem.id}: ${solution.error}`);
+    else for (const result of solution.results) {
+      if (!result.pass) fail(`${problem.id}: ${result.label}`);
+    }
+    const starter = win.DockerPractice.grade(problem.starter.docker, problem);
+    if (!starter.ok || starter.results.every(result => result.pass)) {
+      fail(`${problem.id}: starter must parse and fail at least one check`);
     }
     console.log(`  ✓ ${problem.id}`);
   }
