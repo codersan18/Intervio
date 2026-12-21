@@ -9,7 +9,7 @@ const { spawnSync } = require('child_process');
 const root = path.join(__dirname, '..');
 // Load content in the same order as index.html.
 const html = fs.readFileSync(path.join(root, 'src', 'index.html'), 'utf8');
-const dataFiles = [...html.matchAll(/<script src="(data\/[^"]+)"/g)].map(m => m[1]);
+const dataFiles = [...html.matchAll(/<script src="((?:data|vendor)\/[^"]+)"/g)].map(m => m[1]);
 // As in a browser, `window` is the global object, so content files can call helpers like addTrack() directly.
 const ctx = vm.createContext({});
 ctx.window = ctx;
@@ -461,7 +461,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -574,6 +574,21 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
       if (!result.pass) fail(`${problem.id}: ${result.label}`);
     }
     const starter = win.DockerPractice.grade(problem.starter.docker, problem);
+    if (!starter.ok || starter.results.every(result => result.pass)) {
+      fail(`${problem.id}: starter must parse and fail at least one check`);
+    }
+    console.log(`  ✓ ${problem.id}`);
+  }
+
+  console.log('Kubernetes practice');
+  for (const problem of win.KubernetesPractice.problems) {
+    checks++;
+    const solution = win.KubernetesPractice.grade(problem.solution.kubernetes, problem);
+    if (!solution.ok) fail(`${problem.id}: ${solution.error}`);
+    else for (const result of solution.results) {
+      if (!result.pass) fail(`${problem.id}: ${result.label}`);
+    }
+    const starter = win.KubernetesPractice.grade(problem.starter.kubernetes, problem);
     if (!starter.ok || starter.results.every(result => result.pass)) {
       fail(`${problem.id}: starter must parse and fail at least one check`);
     }

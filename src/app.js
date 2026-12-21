@@ -385,6 +385,11 @@
       description: 'Edit Dockerfiles and check their instructions and ordering in the browser.',
       button: 'Check Dockerfile', checksTitle: 'Dockerfile checks', fixtureTitle: 'Sample build context',
     },
+    kubernetes: {
+      name: 'Kubernetes', problems: window.KubernetesPractice.problems, grade: window.KubernetesPractice.grade,
+      description: 'Edit Kubernetes YAML and check each manifest against the exercise requirements in the browser.',
+      button: 'Check manifest', checksTitle: 'Manifest checks', fixtureTitle: 'Sample context',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };

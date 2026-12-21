@@ -86,6 +86,8 @@ The **Linux & Bash** tab has six exercises on searching logs, reading recent lin
 
 The **Docker** tab has six Dockerfile exercises covering a Node.js service, dependency caching, non-root users, default arguments, HTTP health checks and multi-stage builds. The browser checks instructions and ordering without building images.
 
+The **Kubernetes** tab has six YAML exercises covering Deployments, Services, HTTP probes, ConfigMaps, resource requests and limits, and CPU autoscaling. The browser parses and checks the manifests without contacting a cluster.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 
