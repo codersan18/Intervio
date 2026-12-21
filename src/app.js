@@ -370,6 +370,11 @@
       description: 'Write MongoDB filters and aggregation pipelines as JSON and check them against sample documents in the browser.',
       button: 'Run checks', checksTitle: 'Query checks', fixtureTitle: 'Sample documents',
     },
+    git: {
+      name: 'Git', problems: window.GitPractice.problems, grade: window.GitPractice.grade,
+      description: 'Enter one Git command per line and check the resulting state of a simulated repository.',
+      button: 'Run checks', checksTitle: 'Repository checks', fixtureTitle: 'Starting repository',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };

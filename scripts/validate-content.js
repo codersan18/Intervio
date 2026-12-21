@@ -461,7 +461,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -530,6 +530,21 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     }
     const starter = grade(problem.starter.mongodb);
     if (!starter.ok || starter.results.some(result => result.error) || starter.results.every(result => result.pass)) {
+      fail(`${problem.id}: starter must run and fail at least one check`);
+    }
+    console.log(`  ✓ ${problem.id}`);
+  }
+
+  console.log('Git practice');
+  for (const problem of win.GitPractice.problems) {
+    checks++;
+    const solution = win.GitPractice.grade(problem.solution.git, problem);
+    if (!solution.ok) fail(`${problem.id}: ${solution.error}`);
+    else for (const result of solution.results) {
+      if (!result.pass) fail(`${problem.id}: ${result.label}`);
+    }
+    const starter = win.GitPractice.grade(problem.starter.git, problem);
+    if (!starter.ok || starter.results.every(result => result.pass)) {
       fail(`${problem.id}: starter must run and fail at least one check`);
     }
     console.log(`  ✓ ${problem.id}`);

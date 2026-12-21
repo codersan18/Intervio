@@ -80,6 +80,8 @@ The **PostgreSQL** tab has six SQL exercises covering JSONB, latest-row selectio
 
 The **MongoDB** tab has six JSON filter and aggregation exercises covering nested fields, arrays, missing values, grouping, unwinding and joins. Mingo evaluates the MongoDB query operators against in-memory sample collections in the browser.
 
+The **Git** tab has six exercises on staging, unstaging, selective commits, branches, restoring a working copy and tagging. Enter Git commands and check the resulting state of a practice repository in the browser.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 
