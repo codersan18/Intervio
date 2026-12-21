@@ -100,6 +100,8 @@ The **Go** tab has six return-expression exercises on capped delays, UTF-8 runes
 
 The **React** tab has six JSX exercises covering props, a stateful counter, controlled inputs, list keys, form submission and effect cleanup. Checks mount each component in a sandboxed browser frame and verify its output and interactions.
 
+The **Angular** tab has six standalone component exercises covering signal inputs, computed state, list tracking, output events, reactive forms and currency formatting. Checks mount each component in the Angular preview sandbox and verify its rendering and behavior.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

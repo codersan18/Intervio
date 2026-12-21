@@ -28,6 +28,61 @@ await __ngBoot(App, { providers: [__ngZoneless(), ...(${hasConfig ? 'appConfig.p
 `;
   }
 
+  function mountComponent(host, Component, application, createComponent, watch, emit) {
+    const node = host.ownerDocument.createElement('app-root');
+    host.replaceChildren(node);
+    const component = createComponent(Component, {
+      environmentInjector: application.injector,
+      hostElement: node,
+    });
+    application.attachView(component.hostView);
+    try {
+      for (const name of watch) {
+        const output = component.instance[name];
+        if (typeof output?.subscribe !== 'function') throw new Error('Missing Angular output ' + name + '.');
+        // Angular automatically unsubscribes output() listeners when the component is destroyed.
+        const subscription = output.subscribe(value => emit(name, value));
+        component.onDestroy(() => subscription.unsubscribe());
+      }
+    } catch (error) {
+      component.destroy();
+      node.remove();
+      throw error;
+    }
+    return {
+      render(inputs) {
+        for (const [name, value] of Object.entries(inputs)) component.setInput(name, value);
+      },
+      act(action) {
+        action();
+        if (!component.hostView.destroyed) component.changeDetectorRef.detectChanges();
+      },
+      destroy() {
+        if (!component.hostView.destroyed) component.destroy();
+        node.remove();
+      },
+    };
+  }
+
+  function checkModule(compiledJs, hasConfig) {
+    return `import '@angular/compiler';
+import { createApplication as __ngCreate } from '@angular/platform-browser';
+import { createComponent as __ngComponent, provideZonelessChangeDetection as __ngZoneless } from '@angular/core';
+${compiledJs}
+const __ngMount = ${mountComponent.toString()};
+const __ngChecks = ${window.ComponentChecks.run.toString()};
+export async function __runPractice(tests) {
+  const host = document.querySelector('app-root');
+  const application = await __ngCreate({ providers: [__ngZoneless(), ...(${hasConfig ? 'appConfig.providers || []' : '[]'})] });
+  try {
+    return await __ngChecks(host, tests, (watch, emit) => __ngMount(host, App, application, __ngComponent, watch, emit));
+  } finally {
+    application.destroy();
+  }
+}
+`;
+  }
+
   const listeners = new Map();
   window.addEventListener('message', (e) => {
     const d = e.data;
@@ -80,9 +135,43 @@ await __ngBoot(App, { providers: [__ngZoneless(), ...(${hasConfig ? 'appConfig.p
     });
   }
 
+  async function check(source, { tests }, onStatus) {
+    const prep = prepare(source);
+    if (prep.error) return { ok: false, error: prep.error };
+    const compiled = await window.Runner.run('ng', { code: source }, onStatus);
+    if (!compiled.ok) return compiled;
+    const code = checkModule(compiled.js, prep.hasConfig);
+    const frame = document.createElement('iframe');
+    const token = Math.random().toString(36).slice(2);
+    frame.hidden = true;
+    frame.title = 'Angular practice checks';
+    frame.setAttribute('sandbox', 'allow-scripts');
+    onStatus?.('Checking the component in Angular…');
+    return new Promise(resolve => {
+      const done = result => {
+        clearTimeout(timer);
+        listeners.delete(token);
+        frame.remove();
+        resolve(result);
+      };
+      const timer = setTimeout(() => done({ ok: false, error: 'Angular checks did not finish. Check your connection and try again.' }), 60000);
+      const handler = message => {
+        if (message.type === 'error') done({ ok: false, error: message.text });
+        if (message.type === 'checks' && Array.isArray(message.results) && message.results.length === tests.length) {
+          done({ ok: true, results: message.results });
+        }
+      };
+      handler.frame = frame;
+      listeners.set(token, handler);
+      frame.addEventListener('load', () => frame.contentWindow.postMessage({ token, code, tests }, '*'), { once: true });
+      frame.src = FRAME_URL;
+      document.body.appendChild(frame);
+    });
+  }
+
   function escapeHtml(s) {
     return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
 
-  return { run, prepare, bootstrapModule, ANGULAR_VERSION, RXJS_VERSION, FRAME_URL };
+  return { run, check, prepare, bootstrapModule, checkModule, ANGULAR_VERSION, RXJS_VERSION, FRAME_URL };
 })();

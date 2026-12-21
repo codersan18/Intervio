@@ -9,6 +9,7 @@ const root = path.join(__dirname, '..');
 function frameHashes() {
   const ctx = { window: { addEventListener() {} } };
   vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'src', 'data', 'component-checks.js'), 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(path.join(root, 'src', 'react-preview.js'), 'utf8'), ctx);
   return ctx.window.ReactPreview.FRAME_SCRIPTS.map(s => `'sha256-${crypto.createHash('sha256').update(s, 'utf8').digest('base64')}'`);
 }

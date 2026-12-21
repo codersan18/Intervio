@@ -33,13 +33,7 @@ function prepare(source) {
   return { hasConfig: /\b(const|let|var)\s+appConfig\b/.test(source) };
 }
 
-/** Returns { error } or { html, logs }. */
-async function runAngularDoc(source) {
-  const lib = await load();
-  if (!lib) return { skipped: true };
-  const prep = prepare(source);
-  if (prep.error) return { error: prep.error };
-  const { ts } = lib;
+function compileAngular(source, ts) {
   const out = ts.transpileModule(source, {
     reportDiagnostics: true, fileName: 'example.ts',
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, experimentalDecorators: true, useDefineForClassFields: false },
@@ -47,10 +41,21 @@ async function runAngularDoc(source) {
   });
   const diags = (out.diagnostics || []).filter(d => d.category === ts.DiagnosticCategory.Error);
   if (diags.length) return { error: 'syntax error: ' + ts.flattenDiagnosticMessageText(diags[0].messageText, ' ') };
+  return { js: out.outputText };
+}
+
+/** Returns { error } or { html, logs }. */
+async function runAngularDoc(source) {
+  const lib = await load();
+  if (!lib) return { skipped: true };
+  const prep = prepare(source);
+  if (prep.error) return { error: prep.error };
+  const compiled = compileAngular(source, lib.ts);
+  if (compiled.error) return compiled;
   fs.mkdirSync(outDir, { recursive: true });
   const file = path.join(outDir, `example-${++count}.mjs`);
   // Extra exports under other names, so the runner can reach App (and appConfig) whether or not the example exports them.
-  fs.writeFileSync(file, out.outputText + `\nexport { App as __App${prep.hasConfig ? ', appConfig as __appConfig' : ''} };\n`);
+  fs.writeFileSync(file, compiled.js + `\nexport { App as __App${prep.hasConfig ? ', appConfig as __appConfig' : ''} };\n`);
 
   const logs = [], problems = [];
   const real = { log: console.log, warn: console.warn, error: console.error, info: console.info };
@@ -82,4 +87,4 @@ function cleanup() {
   fs.rmSync(outDir, { recursive: true, force: true });
 }
 
-module.exports = { runAngularDoc, cleanup, prepare };
+module.exports = { runAngularDoc, cleanup, prepare, compileAngular };

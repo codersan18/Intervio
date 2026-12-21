@@ -22,64 +22,31 @@ window.ReactPreview = (() => {
   "react-dom/client": "https://esm.sh/react-dom@${REACT_VERSION}/client?external=react,react-dom"
 } }
 `;
-  async function runComponentChecks({ createElement, createRoot, flushSync }, host, Component, tests) {
-    const doc = host.ownerDocument;
-    const win = doc.defaultView;
-    const originalTitle = doc.title;
-    const results = [];
-    for (const { label, props = {}, steps = [], read, expected, title = originalTitle } of tests) {
-      let root, renderError, prevented;
-      const element = selector => {
-        const found = host.querySelector(selector);
-        if (!found) throw new Error('Missing element ' + selector + '.');
-        return found;
+  function runComponentChecks({ createElement, createRoot, flushSync }, host, Component, tests, run = window.ComponentChecks.run) {
+    return run(host, tests, () => {
+      let renderError;
+      let root = createRoot(host, { onUncaughtError: error => { renderError = { value: error }; } });
+      return {
+        render: props => root.render(createElement(Component, props)),
+        async act(action) {
+          flushSync(action);
+          await new Promise(resolve => host.ownerDocument.defaultView.setTimeout(resolve, 0));
+          if (renderError) {
+            const error = renderError.value;
+            renderError = undefined;
+            throw error;
+          }
+        },
+        destroy() {
+          root?.unmount();
+          root = null;
+        },
       };
-      const update = async action => {
-        flushSync(action);
-        await new Promise(resolve => win.setTimeout(resolve, 0));
-        if (renderError) throw renderError;
-      };
-      const render = props => root.render(createElement(Component, structuredClone(props)));
-      const unmount = () => { root.unmount(); root = null; };
-      try {
-        doc.title = title;
-        root = createRoot(host, { onUncaughtError: error => { renderError = error; } });
-        await update(() => render(props));
-        for (const [action, target, value] of steps) {
-          await update(() => {
-            if (action === 'render') render(target);
-            if (action === 'click') element(target).click();
-            if (action === 'input') {
-              const input = element(target);
-              const setter = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set;
-              setter.call(input, value);
-              input.dispatchEvent(new win.Event('input', { bubbles: true }));
-            }
-            if (action === 'submit') {
-              prevented = !element(target).dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
-            }
-            if (action === 'unmount') unmount();
-          });
-        }
-        const [kind, selector] = read;
-        let got;
-        if (kind === 'text') got = element(selector).textContent.trim();
-        if (kind === 'texts') got = [...host.querySelectorAll(selector)].map(el => el.textContent.trim());
-        if (kind === 'value') got = element(selector).value;
-        if (kind === 'title') got = doc.title;
-        if (kind === 'prevented') got = prevented;
-        results.push({ label, expected, got, pass: JSON.stringify(got) === JSON.stringify(expected) });
-      } catch (error) {
-        results.push({ label, expected, error: String(error.message || error), pass: false });
-      } finally {
-        if (root) flushSync(unmount);
-        doc.title = originalTitle;
-      }
-    }
-    return results;
+    });
   }
 
   const FRAME_BOOT = `  const runComponentChecks = ${runComponentChecks.toString().replace(/\r\n/g, '\n')};
+  const runChecks = ${window.ComponentChecks.run.toString().replace(/\r\n/g, '\n')};
   let token = null;
   const send = (m) => token && parent.postMessage(Object.assign({ __rp: token }, m), '*');
   const fmt = (a) => {
@@ -108,7 +75,7 @@ window.ReactPreview = (() => {
         ]);
         const results = await runComponentChecks(
           { createElement: react.createElement, createRoot: client.createRoot, flushSync: dom.flushSync },
-          document.getElementById('root'), loaded.__PracticeApp, tests);
+          document.getElementById('root'), loaded.__PracticeApp, tests, runChecks);
         send({ type: 'checks', results });
         return;
       }

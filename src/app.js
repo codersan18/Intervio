@@ -421,6 +421,12 @@
       description: 'Write React components in JSX and check their rendering and interactions in the browser.',
       button: 'Run checks', checksTitle: 'Component checks', fixtureTitle: 'Example and selectors',
     },
+    angular: {
+      name: 'Angular', problems: window.AngularPractice.problems,
+      grade: (code, problem, onStatus) => window.AngularPreview.check(code, problem, onStatus),
+      description: 'Edit standalone Angular components and check their templates, inputs, outputs, and interactions in the browser.',
+      button: 'Run checks', checksTitle: 'Component checks', fixtureTitle: 'Example and selectors',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };

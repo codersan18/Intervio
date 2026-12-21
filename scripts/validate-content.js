@@ -60,6 +60,7 @@ const reactLib = loadReact();
 const { checkNodeExample } = require('./node-doc-runner.js');
 const previewCtx = { window: { addEventListener() {} }, structuredClone };
 vm.createContext(previewCtx);
+vm.runInContext(fs.readFileSync(path.join(root, 'src', 'data', 'component-checks.js'), 'utf8'), previewCtx);
 vm.runInContext(fs.readFileSync(path.join(root, 'src', 'react-preview.js'), 'utf8'), previewCtx);
 const ReactPreview = previewCtx.window.ReactPreview;
 const { runAngularDoc, cleanup: cleanupAngular } = require('./angular-doc-runner.js');
@@ -573,7 +574,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems, ...win.AngularPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -878,6 +879,34 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
       fail(`${problem.id}: starter must render and fail at least one check${starter.error ? ': ' + starter.error : ''}`);
     }
     console.log(`  ✓ ${problem.id}`);
+  }
+
+  console.log('Angular practice');
+  {
+    const problems = win.AngularPractice.problems;
+    const submissions = problems.flatMap(problem => ['solution', 'starter'].map(variant => ({
+      code: problem[variant].angular, tests: problem.tests,
+    })));
+    checks += problems.length;
+    const run = spawnSync(process.execPath, [path.join(__dirname, 'angular-practice-runner.js')], {
+      input: JSON.stringify(submissions), encoding: 'utf8', timeout: 60000,
+    });
+    if (run.status !== 0) {
+      fail(`Angular practice runner failed: ${run.stderr || run.error?.message || run.status}`);
+    } else {
+      const results = JSON.parse(run.stdout);
+      for (const [i, problem] of problems.entries()) {
+        const [solution, starter] = results.slice(i * 2, i * 2 + 2);
+        if (solution.error) fail(`${problem.id}: ${solution.error}`);
+        else for (const check of solution.results) {
+          if (!check.pass) fail(`${problem.id}: ${check.label}: got ${JSON.stringify(check.error ?? check.got)}, expected ${JSON.stringify(check.expected)}`);
+        }
+        if (starter.error || starter.results.some(check => check.error) || starter.results.every(check => check.pass)) {
+          fail(`${problem.id}: starter must render and fail at least one check${starter.error ? ': ' + starter.error : ''}`);
+        }
+        console.log(`  ✓ ${problem.id}`);
+      }
+    }
   }
 
   console.log('Interview bank');
