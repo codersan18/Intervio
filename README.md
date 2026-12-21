@@ -98,6 +98,8 @@ The **C# & .NET** tab has six return-expression exercises on integer division, n
 
 The **Go** tab has six return-expression exercises on capped delays, UTF-8 runes, map zero values, slice bounds, membership and wrapped errors. The browser checks supported expressions against sample inputs, and the content validator compares the built-in answers with the Go compiler when it is installed.
 
+The **React** tab has six JSX exercises covering props, a stateful counter, controlled inputs, list keys, form submission and effect cleanup. Checks mount each component in a sandboxed browser frame and verify its output and interactions.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

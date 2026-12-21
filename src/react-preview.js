@@ -22,7 +22,65 @@ window.ReactPreview = (() => {
   "react-dom/client": "https://esm.sh/react-dom@${REACT_VERSION}/client?external=react,react-dom"
 } }
 `;
-  const FRAME_BOOT = `  let token = null;
+  async function runComponentChecks({ createElement, createRoot, flushSync }, host, Component, tests) {
+    const doc = host.ownerDocument;
+    const win = doc.defaultView;
+    const originalTitle = doc.title;
+    const results = [];
+    for (const { label, props = {}, steps = [], read, expected, title = originalTitle } of tests) {
+      let root, renderError, prevented;
+      const element = selector => {
+        const found = host.querySelector(selector);
+        if (!found) throw new Error('Missing element ' + selector + '.');
+        return found;
+      };
+      const update = async action => {
+        flushSync(action);
+        await new Promise(resolve => win.setTimeout(resolve, 0));
+        if (renderError) throw renderError;
+      };
+      const render = props => root.render(createElement(Component, structuredClone(props)));
+      const unmount = () => { root.unmount(); root = null; };
+      try {
+        doc.title = title;
+        root = createRoot(host, { onUncaughtError: error => { renderError = error; } });
+        await update(() => render(props));
+        for (const [action, target, value] of steps) {
+          await update(() => {
+            if (action === 'render') render(target);
+            if (action === 'click') element(target).click();
+            if (action === 'input') {
+              const input = element(target);
+              const setter = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set;
+              setter.call(input, value);
+              input.dispatchEvent(new win.Event('input', { bubbles: true }));
+            }
+            if (action === 'submit') {
+              prevented = !element(target).dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
+            }
+            if (action === 'unmount') unmount();
+          });
+        }
+        const [kind, selector] = read;
+        let got;
+        if (kind === 'text') got = element(selector).textContent.trim();
+        if (kind === 'texts') got = [...host.querySelectorAll(selector)].map(el => el.textContent.trim());
+        if (kind === 'value') got = element(selector).value;
+        if (kind === 'title') got = doc.title;
+        if (kind === 'prevented') got = prevented;
+        results.push({ label, expected, got, pass: JSON.stringify(got) === JSON.stringify(expected) });
+      } catch (error) {
+        results.push({ label, expected, error: String(error.message || error), pass: false });
+      } finally {
+        if (root) flushSync(unmount);
+        doc.title = originalTitle;
+      }
+    }
+    return results;
+  }
+
+  const FRAME_BOOT = `  const runComponentChecks = ${runComponentChecks.toString().replace(/\r\n/g, '\n')};
+  let token = null;
   const send = (m) => token && parent.postMessage(Object.assign({ __rp: token }, m), '*');
   const fmt = (a) => {
     if (typeof a === 'string') return a;
@@ -39,10 +97,21 @@ window.ReactPreview = (() => {
   addEventListener('message', async (e) => {
     if (e.source !== parent || token || !e.data || typeof e.data.code !== 'string') return;
     token = e.data.token;
-    new ResizeObserver(height).observe(document.body);
+    const tests = e.data.tests;
+    if (!tests) new ResizeObserver(height).observe(document.body);
     const url = URL.createObjectURL(new Blob([e.data.code], { type: 'text/javascript' }));
     try {
-      await import(url);
+      const loaded = await import(url);
+      if (tests) {
+        const [react, dom, client] = await Promise.all([
+          import('react'), import('react-dom'), import('react-dom/client'),
+        ]);
+        const results = await runComponentChecks(
+          { createElement: react.createElement, createRoot: client.createRoot, flushSync: dom.flushSync },
+          document.getElementById('root'), loaded.__PracticeApp, tests);
+        send({ type: 'checks', results });
+        return;
+      }
       requestAnimationFrame(height);
       setTimeout(height, 50);
       setTimeout(height, 500);
@@ -50,11 +119,13 @@ window.ReactPreview = (() => {
     } catch (err) {
       const offline = /fetch|import|network|resolve/i.test(String(err && err.message));
       send({ type: 'error', text: offline && !navigator.onLine ? 'Could not load React. An internet connection is needed to run React examples.' : fmt(err) });
-    }
+    } finally { URL.revokeObjectURL(url); }
   });
   parent.postMessage({ __rpFrame: true }, '*');
 `;
-  const frameHtml = () => `<!doctype html><html><head><meta charset="utf-8"><style>${FRAME_STYLE}</style>` +
+  const frameHtml = (forPractice = false) => `<!doctype html><html><head><meta charset="utf-8">` +
+    (forPractice ? '<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; form-action \'none\'; frame-src \'none\'; img-src data:">' : '') +
+    `<style>${FRAME_STYLE}</style>` +
     `<script type="importmap">${FRAME_IMPORT_MAP}</script><script>${FRAME_BOOT}</script></head><body><div id="root"></div></body></html>`;
 
   /** Finds the component to mount and removes "export default" so the code can run as a plain module. */
@@ -115,9 +186,43 @@ window.ReactPreview = (() => {
     });
   }
 
+  async function check(source, { tests }, onStatus) {
+    const { code, name } = prepare(source);
+    if (!name) return { ok: false, error: 'Define an App component or export a named component as default.' };
+    const compiled = await window.Runner.run('jsx', { code }, onStatus);
+    if (!compiled.ok) return compiled;
+    const js = `import * as __R from 'react';\n${compiled.js}\nexport { ${name} as __PracticeApp };`;
+    const frame = document.createElement('iframe');
+    const token = Math.random().toString(36).slice(2);
+    frame.hidden = true;
+    frame.title = 'React practice checks';
+    frame.setAttribute('sandbox', 'allow-scripts');
+    onStatus?.('Checking the component in React…');
+    return new Promise(resolve => {
+      const done = result => {
+        clearTimeout(timer);
+        listeners.delete(token);
+        frame.remove();
+        resolve(result);
+      };
+      const timer = setTimeout(() => done({ ok: false, error: 'React checks did not finish. Check your connection and try again.' }), 45000);
+      const handler = message => {
+        if (message.type === 'error') done({ ok: false, error: message.text });
+        if (message.type === 'checks' && Array.isArray(message.results) && message.results.length === tests.length) {
+          done({ ok: true, results: message.results });
+        }
+      };
+      handler.frame = frame;
+      listeners.set(token, handler);
+      frame.addEventListener('load', () => frame.contentWindow.postMessage({ token, code: js, tests }, '*'), { once: true });
+      frame.srcdoc = frameHtml(true);
+      document.body.appendChild(frame);
+    });
+  }
+
   function escapeHtml(s) {
     return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
 
-  return { run, prepare, REACT_VERSION, FRAME_SCRIPTS: [FRAME_IMPORT_MAP, FRAME_BOOT] };
+  return { run, check, prepare, runComponentChecks, REACT_VERSION, FRAME_SCRIPTS: [FRAME_IMPORT_MAP, FRAME_BOOT] };
 })();

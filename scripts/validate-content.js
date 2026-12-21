@@ -58,12 +58,12 @@ function loadReact() {
 const reactLib = loadReact();
 // Node.js documentation examples: run in real Node.js and in the website's runtime, outputs must match.
 const { checkNodeExample } = require('./node-doc-runner.js');
-const previewCtx = { window: { addEventListener() {} } };
+const previewCtx = { window: { addEventListener() {} }, structuredClone };
 vm.createContext(previewCtx);
 vm.runInContext(fs.readFileSync(path.join(root, 'src', 'react-preview.js'), 'utf8'), previewCtx);
 const ReactPreview = previewCtx.window.ReactPreview;
 const { runAngularDoc, cleanup: cleanupAngular } = require('./angular-doc-runner.js');
-function runReactDoc(source) {
+function compileReact(source) {
   const ts = tsLib;
   const { code, name } = ReactPreview.prepare(source);
   if (!name) return { error: 'no App component to render' };
@@ -72,17 +72,26 @@ function runReactDoc(source) {
     jsxFactory: '__R.createElement', jsxFragmentFactory: '__R.Fragment' } });
   const errs = (out.diagnostics || []).filter(d => d.category === ts.DiagnosticCategory.Error);
   if (errs.length) return { error: 'syntax: ' + errs.map(d => ts.flattenDiagnosticMessageText(d.messageText, ' ')).join('; ') };
+  return { name, js: out.outputText };
+}
+function loadReactComponent({ name, js }, fakeConsole) {
+  const modules = { react: reactLib.React, 'react-dom': reactLib.ReactDOM };
+  const req = (m) => { if (!(m in modules)) throw new Error(`cannot import "${m}" in an example`); return modules[m]; };
+  const mod = { exports: {} };
+  new Function('require', 'module', 'exports', 'console', 'const __R = require("react");\n' + js + `\nmodule.exports.__App = ${name};`)(req, mod, mod.exports, fakeConsole);
+  return mod.exports.__App;
+}
+function runReactDoc(source) {
+  const compiled = compileReact(source);
+  if (compiled.error) return compiled;
   const logs = [], problems = [];
   const fmt = (args) => args.map(a => typeof a === 'string' ? a : (a instanceof Error ? a.message : JSON.stringify(a))).join(' ');
   const fakeConsole = { log: (...a) => logs.push(fmt(a)), info: (...a) => logs.push(fmt(a)), warn: (...a) => problems.push(fmt(a)), error: (...a) => problems.push(fmt(a)) };
-  const modules = { react: reactLib.React, 'react-dom': reactLib.ReactDOM };
-  const req = (m) => { if (!(m in modules)) throw new Error(`cannot import "${m}" in an example`); return modules[m]; };
   const realConsole = { warn: console.warn, error: console.error };
   console.warn = fakeConsole.warn; console.error = fakeConsole.error;   // React reports warnings through the global console
   try {
-    const mod = { exports: {} };
-    new Function('require', 'module', 'exports', 'console', 'const __R = require("react");\n' + out.outputText + `\nmodule.exports.__App = ${name};`)(req, mod, mod.exports, fakeConsole);
-    const html = reactLib.server.renderToString(reactLib.React.createElement(mod.exports.__App));
+    const Component = loadReactComponent(compiled, fakeConsole);
+    const html = reactLib.server.renderToString(reactLib.React.createElement(Component));
     if (problems.length) return { error: 'React warning: ' + problems[0].slice(0, 300) };
     if (!html.replace(/<!--.*?-->/g, '').trim()) return { error: 'renders nothing' };
     return { html, logs };
@@ -90,6 +99,37 @@ function runReactDoc(source) {
     return { error: String(err && err.message || err) };
   } finally {
     Object.assign(console, realConsole);
+  }
+}
+
+// Run the browser's interaction checks against the real React DOM and a temporary document.
+async function runReactPractice(source, tests) {
+  const compiled = compileReact(source);
+  if (compiled.error) return compiled;
+  const { JSDOM } = require('jsdom');
+  const dom = new JSDOM('<!doctype html><html><head></head><body><div id="root"></div></body></html>');
+  const globals = { window: dom.window, document: dom.window.document, navigator: dom.window.navigator };
+  const before = Object.entries(globals).map(([key, value]) => {
+    const original = Object.getOwnPropertyDescriptor(global, key);
+    Object.defineProperty(global, key, { value, configurable: true, writable: true });
+    return [key, original];
+  });
+  try {
+    const { createRoot } = require('react-dom/client');
+    const { createElement } = reactLib.React;
+    const { flushSync } = reactLib.ReactDOM;
+    const Component = loadReactComponent(compiled, console);
+    const results = await ReactPreview.runComponentChecks(
+      { createRoot, createElement, flushSync }, document.getElementById('root'), Component, tests);
+    return { results };
+  } catch (error) {
+    return { error: String(error.message || error) };
+  } finally {
+    for (const [key, original] of before) {
+      if (original) Object.defineProperty(global, key, original);
+      else delete global[key];
+    }
+    dom.window.close();
   }
 }
 
@@ -533,7 +573,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -823,6 +863,21 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
       ? [] : [`${id}: Go got ${nativeGo.outputs[i]}, browser checks got ${expected}`]);
     mismatches.forEach(fail);
     if (!mismatches.length) console.log(`  - Go compiler matched the browser checks for ${goSubmissions.length} Go practice submissions`);
+  }
+
+  console.log('React practice');
+  for (const problem of win.ReactPractice.problems) {
+    checks++;
+    const solution = await runReactPractice(problem.solution.react, problem.tests);
+    if (solution.error) fail(`${problem.id}: ${solution.error}`);
+    else for (const check of solution.results) {
+      if (!check.pass) fail(`${problem.id}: ${check.label}: got ${JSON.stringify(check.error ?? check.got)}, expected ${JSON.stringify(check.expected)}`);
+    }
+    const starter = await runReactPractice(problem.starter.react, problem.tests);
+    if (starter.error || starter.results.some(check => check.error) || starter.results.every(check => check.pass)) {
+      fail(`${problem.id}: starter must render and fail at least one check${starter.error ? ': ' + starter.error : ''}`);
+    }
+    console.log(`  ✓ ${problem.id}`);
   }
 
   console.log('Interview bank');

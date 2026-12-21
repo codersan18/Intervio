@@ -415,6 +415,12 @@
       description: 'Write a Go return statement and check it against sample inputs. The browser supports the expressions and package functions used in these exercises.',
       button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'Go function and example',
     },
+    react: {
+      name: 'React', problems: window.ReactPractice.problems,
+      grade: (code, problem, onStatus) => window.ReactPreview.check(code, problem, onStatus),
+      description: 'Write React components in JSX and check their rendering and interactions in the browser.',
+      button: 'Run checks', checksTitle: 'Component checks', fixtureTitle: 'Example and selectors',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };
