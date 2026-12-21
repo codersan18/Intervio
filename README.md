@@ -88,6 +88,8 @@ The **Docker** tab has six Dockerfile exercises covering a Node.js service, depe
 
 The **Kubernetes** tab has six YAML exercises covering Deployments, Services, HTTP probes, ConfigMaps, resource requests and limits, and CPU autoscaling. The browser parses and checks the manifests without contacting a cluster.
 
+The **AWS & Azure** tab has three CloudFormation YAML exercises for S3, SQS and CloudWatch and three ARM JSON exercises for Azure Storage, network security groups and Log Analytics. Checks run in the browser without cloud credentials or resource creation.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

@@ -390,6 +390,11 @@
       description: 'Edit Kubernetes YAML and check each manifest against the exercise requirements in the browser.',
       button: 'Check manifest', checksTitle: 'Manifest checks', fixtureTitle: 'Sample context',
     },
+    cloud: {
+      name: 'AWS & Azure', problems: window.CloudPractice.problems, grade: window.CloudPractice.grade,
+      description: 'Edit AWS CloudFormation YAML and Azure ARM JSON, with automatic template checks in the browser.',
+      button: 'Check template', checksTitle: 'Template checks', fixtureTitle: 'Sample context',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };

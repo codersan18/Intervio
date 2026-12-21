@@ -461,7 +461,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -589,6 +589,21 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
       if (!result.pass) fail(`${problem.id}: ${result.label}`);
     }
     const starter = win.KubernetesPractice.grade(problem.starter.kubernetes, problem);
+    if (!starter.ok || starter.results.every(result => result.pass)) {
+      fail(`${problem.id}: starter must parse and fail at least one check`);
+    }
+    console.log(`  ✓ ${problem.id}`);
+  }
+
+  console.log('AWS & Azure practice');
+  for (const problem of win.CloudPractice.problems) {
+    checks++;
+    const solution = win.CloudPractice.grade(problem.solution.cloud, problem);
+    if (!solution.ok) fail(`${problem.id}: ${solution.error}`);
+    else for (const result of solution.results) {
+      if (!result.pass) fail(`${problem.id}: ${result.label}`);
+    }
+    const starter = win.CloudPractice.grade(problem.starter.cloud, problem);
     if (!starter.ok || starter.results.every(result => result.pass)) {
       fail(`${problem.id}: starter must parse and fail at least one check`);
     }
