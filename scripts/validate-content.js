@@ -198,7 +198,7 @@ ${runs}
 }`;
   const file = path.join(dir, 'Challenges.java');
   fs.writeFileSync(file, src);
-  const c = spawnSync('javac', ['-nowarn', '-d', dir, file], { encoding: 'utf8' });
+  const c = spawnSync('javac', ['-encoding', 'UTF-8', '-nowarn', '-d', dir, file], { encoding: 'utf8' });
   if (c.status !== 0) { fs.rmSync(dir, { recursive: true, force: true }); return { error: c.stderr }; }
   const r = spawnSync('java', ['-cp', dir, 'Challenges'], { encoding: 'utf8', timeout: 60000 });
   fs.rmSync(dir, { recursive: true, force: true });
@@ -461,7 +461,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -624,6 +624,49 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     }
     console.log(`  ✓ ${problem.id}`);
   }
+
+  console.log('Java practice');
+  const javaPractice = win.JavaPractice;
+  const javaSnippets = [];
+  for (const problem of javaPractice.problems) {
+    checks++;
+    for (const variant of ['solution', 'starter']) {
+      const code = problem[variant].java;
+      const result = javaPractice.grade(code, problem);
+      if (!result.ok) {
+        fail(`${problem.id} ${variant}: ${result.error}`);
+        continue;
+      }
+      if (variant === 'solution') {
+        for (const check of result.results) {
+          if (!check.pass) fail(`${problem.id}: ${check.label}: got ${JSON.stringify(check.error ?? check.got)}, expected ${JSON.stringify(check.expected)}`);
+        }
+      } else if (result.results.every(check => check.pass)) {
+        fail(`${problem.id}: starter must fail at least one check`);
+      }
+      const body = problem.tests.map(test => {
+        const call = javaPractice.invocation(problem, test, true);
+        const expected = javaPractice.javaValue(problem.returnType, test.expected);
+        return `try { System.out.print(Objects.equals(${call}, ${expected}) ? "1" : "0"); } catch (RuntimeException e) { System.out.print("E"); }`;
+      });
+      const snippet = `${problem.signature} {\n${code}\n}\nLocale.setDefault(Locale.ROOT);\n${body.join('\n')}`;
+      javaSnippets.push({
+        id: problem.id + ' ' + variant, q: { code: snippet },
+        expected: result.results.map(check => check.pass ? '1' : check.error ? 'E' : '0').join(''),
+      });
+    }
+    console.log(`  ✓ ${problem.id}`);
+  }
+  if (hasJava()) {
+    const native = runJavaChallenges(javaSnippets);
+    if (native.error) fail(`Java practice did not compile or run with the JDK:\n${native.error}`);
+    else {
+      const mismatches = javaSnippets.flatMap(({ id, expected }, i) => native.outputs[i] === expected
+        ? [] : [`${id}: JDK got ${native.outputs[i]}, browser checks got ${expected}`]);
+      mismatches.forEach(fail);
+      if (!mismatches.length) console.log(`  - JDK matched the browser checks for ${javaSnippets.length} Java practice submissions`);
+    }
+  } else console.log('  - Java practice JDK comparison skipped (javac and java unavailable)');
 
   console.log('Interview bank');
   for (const role of win.INTERVIEW_ROLES) {

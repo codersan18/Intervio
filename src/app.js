@@ -400,6 +400,11 @@
       description: 'Edit GitHub Actions YAML and check workflow triggers, jobs, and steps in the browser.',
       button: 'Check workflow', checksTitle: 'Workflow checks', fixtureTitle: 'Sample context',
     },
+    java: {
+      name: 'Java', problems: window.JavaPractice.problems, grade: window.JavaPractice.grade,
+      description: 'Write a Java return statement and check it against sample inputs. The browser supports the expressions and methods used in these exercises.',
+      button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'Java method and example',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };

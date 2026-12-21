@@ -1,5 +1,4 @@
-// Java: full course. Java cannot run in the browser, so practice is code challenges
-// ("What does this print?" / "find the bug") — the outputs are verified with a real JDK by scripts/validate-content.js.
+// The Java lessons include code-reading questions. The content validator uses a JDK to verify their output.
 addQuiz('java-basics', [
   Q('What does this print?', ['false true', 'true true', 'true false', 'false false'], 0, '== compares references (two new objects); equals compares content.', 'String a = new String("hi");\nString b = new String("hi");\nSystem.out.println((a == b) + " " + a.equals(b));'),
   Q('What does this print?', ['2', '2.5', '3', '2.0'], 0, 'Integer division truncates.', 'int x = 5 / 2;\nSystem.out.println(x);'),
