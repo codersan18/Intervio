@@ -18,7 +18,7 @@ window.Runner = (() => {
     });
   }
 
-  // Node.js documentation examples: a Node-compatible runtime (workers/node-worker.js), fresh per run.
+  // Node.js examples and practice use a Node-compatible runtime, fresh per run.
   async function runNode(payload) {
     const w = new Worker('workers/node-worker.js');
     const res = await once(w, payload, RUN_TIMEOUT, () => {});

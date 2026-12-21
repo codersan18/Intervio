@@ -102,6 +102,8 @@ The **React** tab has six JSX exercises covering props, a stateful counter, cont
 
 The **Angular** tab has six standalone component exercises covering signal inputs, computed state, list tracking, output events, reactive forms and currency formatting. Checks mount each component in the Angular preview sandbox and verify its rendering and behavior.
 
+The **Node.js** tab has six exercises on POSIX paths, UTF-8 byte counts, URL queries, event emitters, file handling and promise-based callbacks. The browser checks each function with a Node-compatible runtime and fresh in-memory files, and the content validator compares the built-in submissions with real Node.js.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

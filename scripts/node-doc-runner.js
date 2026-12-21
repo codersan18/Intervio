@@ -57,7 +57,7 @@ function runRealNode(code) {
   return { status: r.status, out };
 }
 
-function runShim(code) {
+function runShim(input) {
   return new Promise((resolve) => {
     const ctx = {
       setTimeout, clearTimeout, queueMicrotask, TextEncoder, TextDecoder, URL, URLSearchParams, structuredClone,
@@ -67,7 +67,7 @@ function runShim(code) {
     ctx.postMessage = resolve;
     vm.createContext(ctx);
     vm.runInContext(workerSrc, ctx, { filename: 'node-worker.js' });
-    ctx.onmessage({ data: { code } });
+    ctx.onmessage({ data: typeof input === 'string' ? { code: input } : input });
   });
 }
 
@@ -90,4 +90,20 @@ async function checkNodeExample(code) {
   return null;
 }
 
-module.exports = { checkNodeExample, runRealNode, runShim, isEsm };
+function runRealNodePractice(code, args) {
+  const marker = 'INTERVIO_PRACTICE_RESULT:';
+  const input = JSON.stringify(JSON.stringify(args));
+  const result = runRealNode(code + `
+;(async () => {
+  const got = await checkPractice(...JSON.parse(${input}));
+  console.log(${JSON.stringify(marker)} + JSON.stringify(got));
+})().catch(error => { console.error(error); process.exitCode = 1; });
+`);
+  if (result.status !== 0) return { error: result.out || `Node.js exited with status ${result.status}` };
+  const line = result.out.split('\n').find(entry => entry.startsWith(marker));
+  if (!line) return { error: 'Node.js did not return a practice result.' };
+  try { return { got: JSON.parse(line.slice(marker.length)) }; }
+  catch (_) { return { error: 'Node.js did not return a JSON result.' }; }
+}
+
+module.exports = { checkNodeExample, runRealNode, runRealNodePractice, runShim, isEsm };

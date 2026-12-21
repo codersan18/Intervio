@@ -57,7 +57,8 @@ function loadReact() {
 }
 const reactLib = loadReact();
 // Node.js documentation examples: run in real Node.js and in the website's runtime, outputs must match.
-const { checkNodeExample } = require('./node-doc-runner.js');
+const { checkNodeExample, runRealNodePractice, runShim: runNodeShim } = require('./node-doc-runner.js');
+const { isDeepStrictEqual } = require('node:util');
 const previewCtx = { window: { addEventListener() {} }, structuredClone };
 vm.createContext(previewCtx);
 vm.runInContext(fs.readFileSync(path.join(root, 'src', 'data', 'component-checks.js'), 'utf8'), previewCtx);
@@ -574,7 +575,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems, ...win.AngularPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems, ...win.AngularPractice.problems, ...win.NodePractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -907,6 +908,34 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
         console.log(`  ✓ ${problem.id}`);
       }
     }
+  }
+
+  console.log('Node.js practice');
+  for (const problem of win.NodePractice.problems) {
+    checks++;
+    for (const variant of ['solution', 'starter']) {
+      const payload = win.practiceTestPayload(problem[variant].nodejs, problem);
+      const browser = await runNodeShim(payload);
+      if (!browser.ok) {
+        fail(`${problem.id} ${variant}: ${browser.error}`);
+        continue;
+      }
+      for (const [i, test] of problem.tests.entries()) {
+        const result = browser.results[i];
+        const native = runRealNodePractice(payload.code, test.args);
+        const same = !native.error && !result.error && isDeepStrictEqual(native.got, structuredClone(result.got));
+        if (!same) {
+          fail(`${problem.id} ${variant}, ${test.label}: Node.js got ${JSON.stringify(native.error ?? native.got)}, browser got ${JSON.stringify(result.error ?? result.got)}`);
+        }
+        if (variant === 'solution' && !result.pass) {
+          fail(`${problem.id}: ${test.label}: got ${JSON.stringify(result.error ?? result.got)}, expected ${JSON.stringify(test.expected)}`);
+        }
+      }
+      if (variant === 'starter' && browser.results.every(result => result.pass)) {
+        fail(`${problem.id}: starter must fail at least one check`);
+      }
+    }
+    console.log(`  ✓ ${problem.id}`);
   }
 
   console.log('Interview bank');

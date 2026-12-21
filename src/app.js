@@ -427,6 +427,12 @@
       description: 'Edit standalone Angular components and check their templates, inputs, outputs, and interactions in the browser.',
       button: 'Run checks', checksTitle: 'Component checks', fixtureTitle: 'Example and selectors',
     },
+    nodejs: {
+      name: 'Node.js', problems: window.NodePractice.problems,
+      grade: (code, problem) => window.Runner.run('node', window.practiceTestPayload(code, problem)),
+      description: 'Write functions using Node.js core modules and test them in the browser with a simulated file system.',
+      button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'Example and sample data',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };

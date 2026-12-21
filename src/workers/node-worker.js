@@ -1,4 +1,4 @@
-// A small Node.js-compatible runtime for the Node.js documentation examples, running in a browser worker.
+// A small Node.js-compatible runtime for documentation examples and practice, running in a browser worker.
 // It provides CommonJS and ES module imports of the common core modules (events, fs with an in-memory disk,
 // path, util, buffer, assert, crypto hashing, os, url, timers), process.nextTick and an event loop with
 // Node's phase order (timers → I/O callbacks → setImmediate). console.log formats values like Node's
@@ -1524,18 +1524,33 @@ function createRuntime() {
   }
   const isEsm = (code) => /^\s*(import\s+[\w${*'"]|export\s)/m.test(code) || /\bimport\.meta\b/.test(code);
 
-  async function runMain(code) {
+  async function runMain(code, test) {
     const esm = isEsm(code);
     const params = ['console', 'process', 'Buffer', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'global', 'globalThis', 'require', '__default'];
     const values = [consoleObj, processObj, Buffer, setTimeoutN, clearTimer, setIntervalN, clearTimer, setImmediateN, clearImmediateN, globalObj, globalObj];
     const req = makeRequire('/app');
     req.main = mainModule;
     const __default = (m) => m;
-    let main;
-    if (esm) {
+    let outcome;
+    if (test) {
+      const { fnName, args } = test;
+      if (!/^[a-zA-Z_$][\w$]*$/.test(fnName)) throw new Error('Invalid practice function name.');
+      const body = esm ? esmToScript(code) : code;
+      const fn = new Function(...params, 'exports', 'module', '__filename', '__dirname', '__practiceArgs',
+        `return (async () => {
+${body}
+;
+if (typeof ${fnName} !== 'function') throw new Error('Keep the function name from the starter.');
+return ${fnName}(...__practiceArgs);
+})();`);
+      fn.call(mainModule.exports, ...values, req, __default, mainModule.exports, mainModule,
+        '/app/index.js', '/app', structuredClone(args)).then(
+        value => { outcome = { value }; },
+        error => { outcome = { error }; },
+      );
+    } else if (esm) {
       const fn = new Function(...params, `return (async () => {\n${esmToScript(code)}\n})();`);
-      main = fn(...values, req, __default);
-      main.catch(handleUncaught);
+      fn(...values, req, __default).catch(handleUncaught);
     } else {
       const fn = new Function(...params, 'exports', 'module', '__filename', '__dirname', code);
       try { fn.call(mainModule.exports, ...values, req, __default, mainModule.exports, mainModule, '/app/index.js', '/app'); }
@@ -1545,27 +1560,57 @@ function createRuntime() {
     if (!exited || processObj.exitCode !== undefined) {
       if (!exited) { exited = true; runGuarded(() => processObj.emit('exit', processObj.exitCode ?? 0)); }
     }
+    return outcome;
   }
 
   return {
-    async run(code) {
-      self.addEventListener && self.addEventListener('unhandledrejection', (e) => { e.preventDefault && e.preventDefault(); handleUncaught(e.reason); });
-      await runMain(code);
-      return { out, uncaught };
+    async run(code, test) {
+      const onRejection = e => { e.preventDefault?.(); handleUncaught(e.reason); };
+      self.addEventListener?.('unhandledrejection', onRejection);
+      try {
+        const outcome = await runMain(code, test);
+        return { out, uncaught, outcome };
+      } finally {
+        self.removeEventListener?.('unhandledrejection', onRejection);
+      }
     },
+    equal: isDeepStrictEqual,
     inspect,
   };
 }
 
 self.onmessage = async (e) => {
-  const { code } = e.data;
-  const rt = createRuntime();
+  const { code, mode, fnName, tests } = e.data;
+  const errorText = (error, runtime) => error instanceof Error
+    ? `${error.name}: ${error.message}${error.code ? ` (code: ${error.code})` : ''}`
+    : `Uncaught ${runtime.inspect(error)}`;
   try {
+    if (mode === 'test') {
+      const results = [], logs = [];
+      for (const { label, args, expected } of tests) {
+        const rt = createRuntime();
+        const { out, uncaught, outcome } = await rt.run(code, { fnName, args });
+        if (out) logs.push(label + ':\n' + out.replace(/\n$/, ''));
+        if (uncaught || !outcome || Object.hasOwn(outcome, 'error')) {
+          const error = uncaught || outcome
+            ? errorText(uncaught ?? outcome.error, rt)
+            : 'The function did not finish. Make sure it returns or resolves.';
+          results.push({ label, pass: false, expected, error });
+          continue;
+        }
+        const pass = rt.equal(structuredClone(outcome.value), structuredClone(expected));
+        let got;
+        try { got = JSON.parse(JSON.stringify(outcome.value)); }
+        catch (_) { got = rt.inspect(outcome.value); }
+        results.push({ label, pass, got, expected });
+      }
+      self.postMessage({ ok: true, results, output: logs.join('\n\n') });
+      return;
+    }
+    const rt = createRuntime();
     const { out, uncaught } = await rt.run(code);
     if (uncaught) {
-      const err = uncaught;
-      const text = err instanceof Error ? `${err.name}: ${err.message}${err.code ? ` (code: ${err.code})` : ''}` : `Uncaught ${rt.inspect(err)}`;
-      self.postMessage({ ok: false, output: out.replace(/\n$/, ''), error: text });
+      self.postMessage({ ok: false, output: out.replace(/\n$/, ''), error: errorText(uncaught, rt) });
       return;
     }
     self.postMessage({ ok: true, output: out.replace(/\n$/, '') });
