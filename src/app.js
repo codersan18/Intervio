@@ -375,6 +375,11 @@
       description: 'Enter one Git command per line and check the resulting state of a simulated repository.',
       button: 'Run checks', checksTitle: 'Repository checks', fixtureTitle: 'Starting repository',
     },
+    linux: {
+      name: 'Linux & Bash', problems: window.LinuxPractice.problems, grade: window.LinuxPractice.grade,
+      description: 'Practice shell commands and check their output and file changes against sample files in the browser.',
+      button: 'Run checks', checksTitle: 'Shell checks', fixtureTitle: 'Sample files',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };
