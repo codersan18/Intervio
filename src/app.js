@@ -356,6 +356,10 @@
       description: 'Write Python solutions using collections, standard library modules, generators, and context managers. Run checks against sample inputs in the browser.',
       button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'Sample scenario',
     },
+    dsa: {
+      name: 'Data Structures & Algorithms', problems: window.DsaPractice.problems,
+      description: 'Practice data structures and algorithm patterns in JavaScript or Python. Run the same automatic tests in either language.',
+    },
     html: {
       name: 'HTML', problems: window.HTML_PROBLEMS, grade: checkHtml,
       description: 'Write HTML and check the structure, elements, and attributes against each exercise’s requirements.',
@@ -860,9 +864,7 @@
       const role = window.INTERVIEW_ROLES.find(r => r.id === track.roleId);
       const cat = window.CATEGORIES.find(c => c.id === track.category);
       const n = track.lessons.filter(l => Store.data.lessons[l.id]).length;
-      const practiceTopic = practiceTopics[track.id]?.grade ? track.id :
-        track.id === 'dsa' ? 'algorithms' : null;
-      const practice = practiceTopics[practiceTopic];
+      const practice = practiceTopics[track.id];
       view.innerHTML = `
         <button class="btn ghost sm" id="back">← Technologies</button>
         <div class="track-head">
@@ -887,13 +889,13 @@
               <p class="muted">Practise answering ${esc(role.name)} interview questions and get a scored feedback report.</p>
               <button class="btn primary" id="interview">Start ${esc(role.name)} interview</button>
             </div>` : ''}
-            ${practice ? `<div class="card"><h3>Coding practice</h3><p class="muted">${practice.description}</p><button class="btn" data-go-practice>${practice.grade ? `Open ${practice.name} practice` : 'Open coding practice'}</button></div>` : ''}
+            ${practice ? `<div class="card"><h3>Coding practice</h3><p class="muted">${practice.description}</p><button class="btn" data-go-practice>Open ${esc(practice.name)} practice</button></div>` : ''}
           </div>
         </div>`;
       $('#back').onclick = () => go('learn');
       bindTrackTabs(track);
       if ($('#interview')) $('#interview').onclick = () => go('interview', { roleId: role.id });
-      if ($('[data-go-practice]')) $('[data-go-practice]').onclick = () => go('practice', { topic: practiceTopic });
+      if ($('[data-go-practice]')) $('[data-go-practice]').onclick = () => go('practice', { topic: track.id });
       $$('[data-lesson]').forEach(r => r.addEventListener('click', () => go('lesson', { trackId: track.id, lessonId: r.dataset.lesson })));
     },
 
@@ -1078,7 +1080,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
     problem({ id, filter = 'All' }) {
       const p = allProblems.find(problem => problem.id === id);
       if (!p) return go('practice');
-      const topic = Object.keys(practiceTopics).find(id => p.starter[id] !== undefined) || 'algorithms';
+      const topic = Object.keys(practiceTopics).find(key => practiceTopics[key].problems.includes(p));
       const { name, grade, button, checksTitle, editorLang, fixtureTitle = 'Exercise HTML' } = practiceTopics[topic];
       let lang = grade ? topic : Store.data.lastLang || 'js';
       const dk = () => `problem:${p.id}:${lang}`;

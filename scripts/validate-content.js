@@ -544,9 +544,9 @@ function runPy(code) {
     console.log(checked ? `  ✓ ${track.id}: ${checked} "what does this print" challenges verified` : `  - ${track.id}: ${items.length} challenges (no runtime here to verify)`);
   }
 
-  console.log('Problems');
+  console.log('Algorithms and Data Structures & Algorithms practice');
   const ids = new Set();
-  for (const p of win.PROBLEMS) {
+  for (const p of [...win.PROBLEMS, ...win.DsaPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
     checks++;
@@ -558,18 +558,23 @@ function runPy(code) {
 
     if (python) {
       // Compare canonically on the JS side to match the app (JSON round-trip of the result).
-      const code = `${p.solution.py}
+      const grade = code => runPy(`${code}
 import json
 tests = json.loads(${JSON.stringify(JSON.stringify(p.tests))})
 print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
-`;
-      const r = runPy(code);
+`);
+      const r = grade(p.solution.py);
       if (r.status !== 0) fail(`${p.id} [py]: ${r.err}`);
       else {
         const got = JSON.parse(r.out);
         got.forEach((g, i) => {
           if (JSON.stringify(g) !== JSON.stringify(p.tests[i].expected)) fail(`${p.id} [py] test ${i + 1}: got ${JSON.stringify(g)} expected ${JSON.stringify(p.tests[i].expected)}`);
         });
+      }
+      const pyStarter = grade(p.starter.py);
+      if (pyStarter.status === 0 && JSON.parse(pyStarter.out).every((got, i) =>
+        JSON.stringify(got) === JSON.stringify(p.tests[i].expected))) {
+        fail(`${p.id} [py]: starter already passes`);
       }
     }
     console.log(`  ✓ ${p.id}`);
