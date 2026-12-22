@@ -114,6 +114,8 @@ The **AI Engineering** tab has six Python exercises on token costs, vector searc
 
 The **AI Agents & Workflows** tab has six Python exercises on tool arguments, idempotency, retry delays, dependencies, approval states and trace limits. Automatic checks replay recorded scenarios in the browser.
 
+The **TypeScript** tab has six exercises on nullable values, discriminated unions, generics, type predicates, mapped types and overloads. Checks compile each solution in strict mode, verify its public types and run the compiled function against example inputs.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

@@ -64,12 +64,15 @@ window.Runner = (() => {
   const py = warmWorker('workers/py-worker.js', 'Loading Python runtime (first run downloads ~10 MB)…');
   const pandas = warmWorker('workers/py-worker.js', 'Loading Python and pandas…', { packages: ['pandas'] });
   const ts = warmWorker('workers/ts-worker.js', 'Loading TypeScript compiler (first run downloads ~3 MB)…');
+  const tsPractice = warmWorker('workers/ts-worker.js', 'Loading TypeScript compiler and standard library…', { practice: true });
   const sql = warmWorker('workers/sql-worker.js', 'Loading SQL engine…');
   const postgres = warmWorker('workers/postgres-worker.js', 'Loading PostgreSQL…');
   const mongo = warmWorker('workers/mongo-worker.js', 'Loading MongoDB query engine…');
 
   async function runTS(payload, onStatus) {
-    const compiled = await ts.send({ code: payload.code }, onStatus);
+    const { code, contract, fnName } = payload;
+    const compiler = contract === undefined ? ts : tsPractice;
+    const compiled = await compiler.send({ code, contract, fnName }, onStatus);
     if (!compiled.ok) return compiled;
     return runJS({ ...payload, code: compiled.js });
   }

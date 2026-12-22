@@ -575,7 +575,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems, ...win.AngularPractice.problems, ...win.NodePractice.problems, ...win.SystemDesignPractice.problems, ...win.SqlPractice.problems, ...win.PandasPractice.problems, ...win.AiEngineeringPractice.problems, ...win.AiWorkflowsPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems, ...win.AngularPractice.problems, ...win.NodePractice.problems, ...win.SystemDesignPractice.problems, ...win.SqlPractice.problems, ...win.PandasPractice.problems, ...win.AiEngineeringPractice.problems, ...win.AiWorkflowsPractice.problems, ...win.TypeScriptPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -611,6 +611,32 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     const starter = grade(problem.starter['spring-boot']);
     if (!starter.ok || starter.results.every(result => result.pass)) fail(`${problem.id}: starter must run and fail at least one check`);
     console.log(`  ✓ ${problem.id}`);
+  }
+
+  console.log('TypeScript practice');
+  if (!tsLib) console.log('  - skipped (run npm install to load TypeScript)');
+  else {
+    const source = fs.readFileSync(path.join(root, 'src', 'workers', 'typescript-check.js'), 'utf8');
+    const createCompiler = vm.runInNewContext(source + '\ncreateTypeScriptPracticeCompiler');
+    const libDir = path.dirname(require.resolve('typescript'));
+    const compile = await createCompiler(tsLib, name => fs.readFileSync(path.join(libDir, name), 'utf8'));
+    for (const { id, fnName, contract, tests, solution, starter } of win.TypeScriptPractice.problems) {
+      checks++;
+      const grade = code => {
+        const compiled = compile(code, contract, fnName);
+        return compiled.ok ? runJsWorker({ mode: 'test', code: compiled.js, fnName, tests }) : compiled;
+      };
+      const solved = await grade(solution.typescript);
+      if (!solved.ok) fail(`${id}: ${solved.error}`);
+      else solved.results.forEach((result, i) => {
+        if (!result.pass) fail(`${id}: ${tests[i].label}: got ${JSON.stringify(result.error ?? result.got)}, expected ${JSON.stringify(result.expected)}`);
+      });
+      const initial = await grade(starter.typescript);
+      if (!initial.ok || initial.results.some(result => result.error) || initial.results.every(result => result.pass)) {
+        fail(`${id}: starter must compile, run and fail at least one check`);
+      }
+      console.log(`  ✓ ${id}`);
+    }
   }
 
   const pythonPracticeScript = `

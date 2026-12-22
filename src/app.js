@@ -331,6 +331,16 @@
     return window.Runner.run('py', { mode: 'test', code, fnName, tests }, onStatus);
   }
 
+  async function checkTypeScriptPractice(code, { fnName, contract, tests }, onStatus) {
+    const result = await window.Runner.run('ts', { mode: 'test', code, fnName, contract, tests }, onStatus);
+    if (!result.ok) return result;
+    return {
+      ...result,
+      results: [{ label: 'TypeScript type checks', pass: true },
+        ...result.results.map((check, i) => ({ ...check, label: tests[i].label }))],
+    };
+  }
+
   const practiceTopics = {
     algorithms: {
       name: 'Algorithms', problems: window.PROBLEMS,
@@ -345,6 +355,11 @@
       name: 'CSS', problems: window.CSS_PROBLEMS, grade: checkCss,
       description: 'Write CSS for the supplied HTML and check the resulting styles and layout.',
       button: 'Check styles', checksTitle: 'Style checks',
+    },
+    typescript: {
+      name: 'TypeScript', problems: window.TypeScriptPractice.problems, grade: checkTypeScriptPractice,
+      description: 'Write TypeScript functions. Checks verify the code and function types with the TypeScript compiler, then run the compiled solution against sample inputs.',
+      button: 'Run checks', checksTitle: 'Runtime checks', fixtureTitle: 'Sample input and expected output (JSON)',
     },
     nextjs: {
       name: 'Next.js', problems: window.NextPractice, grade: checkJavaScriptPractice,
@@ -836,7 +851,7 @@
       const cat = window.CATEGORIES.find(c => c.id === track.category);
       const n = track.lessons.filter(l => Store.data.lessons[l.id]).length;
       const practiceTopic = practiceTopics[track.id]?.grade ? track.id :
-        ['javascript', 'python', 'dsa', 'typescript'].includes(track.id) ? 'algorithms' : null;
+        ['javascript', 'python', 'dsa'].includes(track.id) ? 'algorithms' : null;
       const practice = practiceTopics[practiceTopic];
       view.innerHTML = `
         <button class="btn ghost sm" id="back">← Technologies</button>

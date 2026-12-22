@@ -1,17 +1,42 @@
-// Strips TypeScript types (TypeScript compiler, loaded once from the CDN) and returns plain JavaScript.
-// The JavaScript then runs in the normal sandboxed JS worker.
-const TS_URL = 'https://cdn.jsdelivr.net/npm/typescript@5.9.3/lib/typescript.js';
+// Compiles TypeScript for lessons and previews, and type-checks dedicated practice solutions.
+// The emitted JavaScript runs in the existing worker or preview.
+const TS_LIB_URL = 'https://cdn.jsdelivr.net/npm/typescript@5.9.3/lib/';
 let loaded = false;
+let practiceCompiler = null;
 
-self.onmessage = (e) => {
-  const { type, code, jsx, ng } = e.data;
+self.onmessage = async (e) => {
+  const { type, code, jsx, ng, practice, contract, fnName } = e.data;
   try {
-    if (!loaded) { importScripts(TS_URL, 'ng-jit-transform.js'); loaded = true; }
+    if (!loaded) { importScripts(TS_LIB_URL + 'typescript.js', 'ng-jit-transform.js'); loaded = true; }
   } catch (err) {
     self.postMessage({ ok: false, error: 'Could not load the TypeScript compiler. An internet connection is needed the first time you run TypeScript.' });
     return;
   }
+  if (type === 'init' && practice) {
+    try {
+      if (!practiceCompiler) {
+        importScripts('typescript-check.js');
+        practiceCompiler = await createTypeScriptPracticeCompiler(self.ts, async name => {
+          const response = await fetch(TS_LIB_URL + name);
+          if (!response.ok) throw new Error('Could not load ' + name);
+          return response.text();
+        });
+      }
+      self.postMessage({ ok: true, ready: true });
+    } catch (err) {
+      self.postMessage({ ok: false, error: 'Could not load the TypeScript standard library. ' + err.message });
+    }
+    return;
+  }
   if (type === 'init') { self.postMessage({ ok: true, ready: true }); return; }
+  if (contract !== undefined) {
+    try {
+      self.postMessage(practiceCompiler(code, contract, fnName));
+    } catch (err) {
+      self.postMessage({ ok: false, error: 'TypeScript could not check this solution. ' + err.message });
+    }
+    return;
+  }
   // jsx: React examples. JSX becomes __R.createElement(...) and imports are kept (the preview frame maps them).
   // ng: Angular examples. Decorators are kept for Angular's JIT compiler, and signal members (input(), output()…)
   // get the decorators Angular needs (see ng-jit-transform.js). Imports are kept (the preview frame maps them).
