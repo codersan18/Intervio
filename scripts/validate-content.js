@@ -575,7 +575,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems, ...win.AngularPractice.problems, ...win.NodePractice.problems, ...win.SystemDesignPractice.problems, ...win.SqlPractice.problems, ...win.PandasPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems, ...win.AngularPractice.problems, ...win.NodePractice.problems, ...win.SystemDesignPractice.problems, ...win.SqlPractice.problems, ...win.PandasPractice.problems, ...win.AiEngineeringPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -611,6 +611,40 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     const starter = grade(problem.starter['spring-boot']);
     if (!starter.ok || starter.results.every(result => result.pass)) fail(`${problem.id}: starter must run and fail at least one check`);
     console.log(`  ✓ ${problem.id}`);
+  }
+
+  console.log('AI Engineering practice');
+  if (!python) console.log('  - skipped (no Python installed)');
+  else {
+    const script = `
+import json, sys
+
+problem = json.load(sys.stdin)
+def grade(code):
+    namespace = {"__name__": "__main__"}
+    exec(code, namespace)
+    solve = namespace[problem["fnName"]]
+    return [solve(*test["args"]) for test in problem["tests"]]
+
+print(json.dumps([grade(problem["solution"]), grade(problem["starter"])]))
+`;
+    for (const problem of win.AiEngineeringPractice.problems) {
+      checks++;
+      const { id, fnName, tests, solution, starter } = problem;
+      const input = JSON.stringify({ fnName, tests, solution: solution['ai-engineering'], starter: starter['ai-engineering'] });
+      const result = spawnSync(python, ['-I', '-X', 'utf8', '-c', script], { input, encoding: 'utf8', timeout: 20000 });
+      if (result.status !== 0) {
+        fail(`${id}: ${result.error ?? result.stderr}`);
+        continue;
+      }
+      const [solved, initial] = JSON.parse(result.stdout);
+      const matches = (got, expected) => JSON.stringify(got) === JSON.stringify(expected);
+      tests.forEach(({ label, expected }, i) => {
+        if (!matches(solved[i], expected)) fail(`${id}: ${label}: got ${JSON.stringify(solved[i])}, expected ${JSON.stringify(expected)}`);
+      });
+      if (tests.every(({ expected }, i) => matches(initial[i], expected))) fail(`${id}: starter already passes`);
+      console.log(`  ✓ ${id}`);
+    }
   }
 
   console.log('pandas practice');

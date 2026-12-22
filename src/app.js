@@ -439,6 +439,13 @@
       description: 'Implement system design building blocks in JavaScript and test them against simulated workloads.',
       button: 'Run checks', checksTitle: 'Scenario checks', fixtureTitle: 'Sample scenario',
     },
+    'ai-engineering': {
+      name: 'AI Engineering', problems: window.AiEngineeringPractice.problems, editorLang: 'py',
+      grade: (code, { fnName, tests }, onStatus) =>
+        window.Runner.run('py', { mode: 'test', code, fnName, tests }, onStatus),
+      description: 'Write Python functions for token costs, retrieval, structured responses, and model evaluation. The checks use sample data and require no model API key.',
+      button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'Sample input and expected output (JSON)',
+    },
     pandas: {
       name: 'Python for Data (pandas)', problems: window.PandasPractice.problems,
       grade: (code, { fnName, tests }, onStatus) =>
@@ -1038,7 +1045,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
       const p = allProblems.find(problem => problem.id === id);
       if (!p) return go('practice');
       const topic = Object.keys(practiceTopics).find(id => p.starter[id] !== undefined) || 'algorithms';
-      const { name, grade, button, checksTitle, fixtureTitle = 'Exercise HTML' } = practiceTopics[topic];
+      const { name, grade, button, checksTitle, editorLang, fixtureTitle = 'Exercise HTML' } = practiceTopics[topic];
       let lang = grade ? topic : Store.data.lastLang || 'js';
       const dk = () => `problem:${p.id}:${lang}`;
       $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'practice'));
@@ -1080,7 +1087,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
         </div>`;
       const out = $('#out');
       const ed = mountEditor($('#editor'), {
-        value: Store.data.drafts[dk()] ?? p.starter[lang], lang,
+        value: Store.data.drafts[dk()] ?? p.starter[lang], lang: editorLang ?? lang,
         onChange: (v) => { Store.data.drafts[dk()] = v; Store.save(); },
         onRun: () => runTests(),
       });
