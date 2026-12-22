@@ -108,6 +108,8 @@ The **System Design** tab has six JavaScript exercises on capacity estimation, h
 
 The **SQL** tab has six SQLite exercises on sorting and limiting, aggregate filters, anti-joins, null handling, running balances and targeted updates. Each check uses a fresh database and compares returned rows or the stored result of an update.
 
+The **Python for Data (pandas)** tab has six DataFrame exercises on filtering, cleaning, grouping, joining, reshaping and time series. Checks use pandas in the browser and compare the returned columns and rows.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

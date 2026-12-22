@@ -157,7 +157,8 @@
     host.innerHTML = '<div class="editor-wrap"><div class="editor-gutter"></div><textarea class="editor" aria-label="Code editor" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>';
     const ta = $('textarea', host);
     const gutter = $('.editor-gutter', host);
-    let indent = lang === 'py' ? '    ' : '  ';
+    const indentation = language => ['py', 'pandas'].includes(language) ? '    ' : '  ';
+    let indent = indentation(lang);
     const paint = () => {
       const lines = ta.value.split('\n').length;
       gutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n');
@@ -197,7 +198,7 @@
     return {
       get: () => ta.value,
       set: (v) => { ta.value = v; paint(); onChange && onChange(v); },
-      setLang: (l) => { indent = l === 'py' ? '    ' : '  '; },
+      setLang: (l) => { indent = indentation(l); },
       focus: () => ta.focus(),
     };
   }
@@ -437,6 +438,13 @@
       name: 'System Design', problems: window.SystemDesignPractice.problems, grade: checkJavaScriptPractice,
       description: 'Implement system design building blocks in JavaScript and test them against simulated workloads.',
       button: 'Run checks', checksTitle: 'Scenario checks', fixtureTitle: 'Sample scenario',
+    },
+    pandas: {
+      name: 'Python for Data (pandas)', problems: window.PandasPractice.problems,
+      grade: (code, { fnName, tests }, onStatus) =>
+        window.Runner.run('pandas', { mode: 'pandas-test', code, fnName, tests }, onStatus),
+      description: 'Write pandas functions and check the returned DataFrame columns and rows. The row index is ignored.',
+      button: 'Run checks', checksTitle: 'DataFrame checks', fixtureTitle: 'Sample input and expected output (JSON)',
     },
     sql: {
       name: 'SQL', problems: window.SqlPractice.problems,

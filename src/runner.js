@@ -74,7 +74,7 @@ window.Runner = (() => {
     return runJS({ ...payload, code: compiled.js });
   }
 
-  /** lang: 'js' | 'ts' | 'py' | 'pandas' | 'sql' | 'node' | 'jsx' | 'ng' (jsx/ng: compile only, for the React/Angular previews). payload: {mode:'run'|'test', code, fnName?, tests?} */
+  /** lang: 'js' | 'ts' | 'py' | 'pandas' | 'sql' | 'node' | 'jsx' | 'ng' (jsx/ng: compile only, for the React/Angular previews). payload: {mode:'run'|'test'|'pandas-test', code, fnName?, tests?} */
   function run(lang, payload, onStatus) {
     if (lang === 'py') return py.send(payload, onStatus);
     if (lang === 'pandas') return pandas.send(payload, onStatus);

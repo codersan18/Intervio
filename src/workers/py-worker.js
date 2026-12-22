@@ -17,6 +17,8 @@ with warnings.catch_warnings():
     )
     import pandas
 `);
+        importScripts('pandas-check.js');
+        py.runPython(PANDAS_CHECK);
       }
       return py;
     })();
@@ -49,6 +51,7 @@ self.onmessage = async (e) => {
   py.setStderr({ batched: (s) => out.push(s) });
   const ns = py.globals.get('dict')();
   ns.set('__name__', '__main__');
+  const checkFrame = mode === 'pandas-test' ? py.globals.get('check_pandas') : null;
   try {
     await py.runPythonAsync(code, { globals: ns });
     if (mode === 'run') {
@@ -57,19 +60,27 @@ self.onmessage = async (e) => {
     }
     const results = [];
     for (const t of tests) {
-      ns.set('__args_json', JSON.stringify(t.args));
+      const argsJson = JSON.stringify(t.args);
+      const details = { expected: t.expected, args: t.args, label: t.label };
       try {
-        const r = py.runPython(`import json as __j\n__j.dumps(${fnName}(*__j.loads(__args_json)))`, { globals: ns });
+        let r;
+        if (checkFrame) {
+          r = checkFrame(ns, fnName, argsJson);
+        } else {
+          ns.set('__args_json', argsJson);
+          r = py.runPython(`import json as __j\n__j.dumps(${fnName}(*__j.loads(__args_json)))`, { globals: ns });
+        }
         const got = JSON.parse(r);
-        results.push({ pass: JSON.stringify(got) === JSON.stringify(t.expected), got, expected: t.expected, args: t.args });
+        results.push({ ...details, pass: JSON.stringify(got) === JSON.stringify(t.expected), got });
       } catch (err) {
-        results.push({ pass: false, error: shortError(err), expected: t.expected, args: t.args });
+        results.push({ ...details, pass: false, error: shortError(err) });
       }
     }
     self.postMessage({ ok: true, output: out.join('\n'), results });
   } catch (err) {
     self.postMessage({ ok: false, output: out.join('\n'), error: shortError(err) });
   } finally {
+    checkFrame?.destroy();
     ns.destroy();
   }
 };
