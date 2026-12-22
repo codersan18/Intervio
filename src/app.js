@@ -327,8 +327,8 @@
 
   // ---------------- Views ----------------
   const allLessons = () => window.TRACKS.flatMap(t => t.lessons.map(l => ({ ...l, track: t })));
-  function checkPythonPractice(code, { fnName, tests }, onStatus) {
-    return window.Runner.run('py', { mode: 'test', code, fnName, tests }, onStatus);
+  function checkPythonPractice(code, problem, onStatus) {
+    return window.Runner.run('py', window.pythonPracticeTestPayload(code, problem), onStatus);
   }
 
   async function checkTypeScriptPractice(code, { fnName, contract, tests }, onStatus) {
@@ -349,6 +349,11 @@
     javascript: {
       name: 'JavaScript', problems: window.JavaScriptPractice.problems, grade: checkJavaScriptPractice,
       description: 'Practice JavaScript objects, collections, closures, events, promises, and timers. Check your functions against scenarios that run in the browser.',
+      button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'Sample scenario',
+    },
+    python: {
+      name: 'Python', problems: window.PythonPractice.problems, editorLang: 'py', grade: checkPythonPractice,
+      description: 'Write Python solutions using collections, standard library modules, generators, and context managers. Run checks against sample inputs in the browser.',
       button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'Sample scenario',
     },
     html: {
@@ -856,7 +861,7 @@
       const cat = window.CATEGORIES.find(c => c.id === track.category);
       const n = track.lessons.filter(l => Store.data.lessons[l.id]).length;
       const practiceTopic = practiceTopics[track.id]?.grade ? track.id :
-        ['python', 'dsa'].includes(track.id) ? 'algorithms' : null;
+        track.id === 'dsa' ? 'algorithms' : null;
       const practice = practiceTopics[practiceTopic];
       view.innerHTML = `
         <button class="btn ghost sm" id="back">← Technologies</button>

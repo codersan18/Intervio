@@ -575,7 +575,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems, ...win.AngularPractice.problems, ...win.NodePractice.problems, ...win.SystemDesignPractice.problems, ...win.SqlPractice.problems, ...win.PandasPractice.problems, ...win.AiEngineeringPractice.problems, ...win.AiWorkflowsPractice.problems, ...win.TypeScriptPractice.problems, ...win.JavaScriptPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems, ...win.AngularPractice.problems, ...win.NodePractice.problems, ...win.SystemDesignPractice.problems, ...win.SqlPractice.problems, ...win.PandasPractice.problems, ...win.AiEngineeringPractice.problems, ...win.AiWorkflowsPractice.problems, ...win.TypeScriptPractice.problems, ...win.JavaScriptPractice.problems, ...win.PythonPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -642,17 +642,19 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
 
   const pythonPracticeScript = `
 import json, sys
+from copy import deepcopy
 
 problem = json.load(sys.stdin)
 def grade(code):
     namespace = {"__name__": "__main__"}
     exec(code, namespace)
     solve = namespace[problem["fnName"]]
-    return [solve(*test["args"]) for test in problem["tests"]]
+    return [solve(*deepcopy(test["args"])) for test in problem["tests"]]
 
 print(json.dumps([grade(problem["solution"]), grade(problem["starter"])]))
 `;
   for (const [name, topic, problems] of [
+    ['Python', 'python', win.PythonPractice.problems],
     ['AI Engineering', 'ai-engineering', win.AiEngineeringPractice.problems],
     ['AI Agents & Workflows', 'ai-workflows', win.AiWorkflowsPractice.problems],
   ]) {
@@ -663,8 +665,10 @@ print(json.dumps([grade(problem["solution"]), grade(problem["starter"])]))
     }
     for (const problem of problems) {
       checks++;
-      const { id, fnName, tests, solution, starter } = problem;
-      const input = JSON.stringify({ fnName, tests, solution: solution[topic], starter: starter[topic] });
+      const { id, tests, solution, starter } = problem;
+      const reference = win.pythonPracticeTestPayload(solution[topic], problem);
+      const incomplete = win.pythonPracticeTestPayload(starter[topic], problem);
+      const input = JSON.stringify({ fnName: reference.fnName, tests, solution: reference.code, starter: incomplete.code });
       const result = spawnSync(python, ['-I', '-X', 'utf8', '-c', pythonPracticeScript], { input, encoding: 'utf8', timeout: 20000 });
       if (result.status !== 0) {
         fail(`${id}: ${result.error ?? result.stderr}`);

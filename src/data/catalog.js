@@ -39,16 +39,22 @@ window.practiceTestPayload = (code, problem) => ({
   fnName: 'checkPractice',
   tests: problem.tests,
 });
-window.pythonPracticeExercise = (topic, id, title, difficulty, tags, signature, instructions, hint, starter, solution, tests) => {
+window.pythonPracticeTestPayload = (code, { fnName, tests, harness }) => ({
+  mode: 'test',
+  code: harness ? code + '\n\n' + harness : code,
+  fnName: harness ? 'check_practice' : fnName,
+  tests,
+});
+window.pythonPracticeExercise = (topic, id, title, difficulty, tags, signature, instructions, hint, starter, solution, tests, { harness, fixture } = {}) => {
   const [fnName, parameters] = signature.slice(0, -1).split('(');
   const sample = tests[0];
   const inputs = Object.fromEntries(parameters.split(', ').map((name, index) => [name, sample.args[index]]));
   const program = body => 'def ' + signature + ':\n' +
     body.split('\n').map(line => line ? '    ' + line : '').join('\n') + '\n';
   return {
-    id: topic + '-' + id, title, difficulty, tags, fnName, hint, tests,
+    id: topic + '-' + id, title, difficulty, tags, fnName, hint, tests, harness,
     description: '<p>Complete <code>' + signature + '</code>.</p><p>' + instructions + '</p>',
-    fixture: JSON.stringify({ inputs, expected: sample.expected }, null, 2),
+    fixture: fixture ?? JSON.stringify({ inputs, expected: sample.expected }, null, 2),
     starter: { [topic]: program(starter) }, solution: { [topic]: program(solution) },
   };
 };
