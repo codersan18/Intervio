@@ -575,7 +575,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems, ...win.AngularPractice.problems, ...win.NodePractice.problems, ...win.SystemDesignPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems, ...win.AngularPractice.problems, ...win.NodePractice.problems, ...win.SystemDesignPractice.problems, ...win.SqlPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -610,6 +610,25 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     });
     const starter = grade(problem.starter['spring-boot']);
     if (!starter.ok || starter.results.every(result => result.pass)) fail(`${problem.id}: starter must run and fail at least one check`);
+    console.log(`  ✓ ${problem.id}`);
+  }
+
+  console.log('SQL practice');
+  const initSqlJs = require('sql.js');
+  const sqlite = await initSqlJs();
+  const sqliteChecker = fs.readFileSync(path.join(root, 'src', 'workers', 'sqlite-check.js'), 'utf8');
+  const checkSqlite = vm.runInNewContext(sqliteChecker + '\ncheckSqlite');
+  for (const problem of win.SqlPractice.problems) {
+    checks++;
+    const grade = code => checkSqlite(sqlite, code, problem);
+    const solution = grade(problem.solution.sql);
+    for (const result of solution.results) {
+      if (!result.pass) fail(`${problem.id}: ${result.label}: got ${JSON.stringify(result.error ?? result.got)}, expected ${JSON.stringify(result.expected)}`);
+    }
+    const starter = grade(problem.starter.sql);
+    if (starter.results.some(result => result.error) || starter.results.every(result => result.pass)) {
+      fail(`${problem.id}: starter must run and fail at least one check`);
+    }
     console.log(`  ✓ ${problem.id}`);
   }
 

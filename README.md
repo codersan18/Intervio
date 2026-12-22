@@ -106,6 +106,8 @@ The **Node.js** tab has six exercises on POSIX paths, UTF-8 byte counts, URL que
 
 The **System Design** tab has six JavaScript exercises on capacity estimation, health-aware load balancing, cache expiration, token buckets, shard routing and quorum reads. Tests replay workloads, replica replies, and timestamps in the browser.
 
+The **SQL** tab has six SQLite exercises on sorting and limiting, aggregate filters, anti-joins, null handling, running balances and targeted updates. Each check uses a fresh database and compares returned rows or the stored result of an update.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

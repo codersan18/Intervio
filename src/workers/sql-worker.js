@@ -1,4 +1,6 @@
-// Runs SQL with sql.js (SQLite compiled to WebAssembly). Each run gets a fresh copy of the sample database.
+// Runs SQL with sql.js (SQLite compiled to WebAssembly). Each run uses fresh in-memory data.
+importScripts('sqlite-check.js');
+
 const SQLJS_URL = 'https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/';
 let sqlPromise = null;
 
@@ -21,7 +23,7 @@ function cell(v) {
 }
 
 self.onmessage = async (e) => {
-  const { type, code, setup } = e.data;
+  const { type, mode, code, setup, problem } = e.data;
   let SQL;
   try { SQL = await load(); }
   catch (err) {
@@ -29,6 +31,10 @@ self.onmessage = async (e) => {
     return;
   }
   if (type === 'init') { self.postMessage({ ok: true, ready: true }); return; }
+  if (mode === 'test') {
+    self.postMessage(checkSqlite(SQL, code, problem));
+    return;
+  }
   const db = new SQL.Database();
   try {
     if (setup) db.run(setup);

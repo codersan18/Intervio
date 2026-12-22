@@ -438,6 +438,13 @@
       description: 'Implement system design building blocks in JavaScript and test them against simulated workloads.',
       button: 'Run checks', checksTitle: 'Scenario checks', fixtureTitle: 'Sample scenario',
     },
+    sql: {
+      name: 'SQL', problems: window.SqlPractice.problems,
+      grade: (code, { schema, tests }, onStatus) =>
+        window.Runner.run('sql', { mode: 'test', code, problem: { schema, tests } }, onStatus),
+      description: 'Write one SQLite statement and check returned rows or stored changes against fresh sample data.',
+      button: 'Run checks', checksTitle: 'SQL checks', fixtureTitle: 'Schema and sample data',
+    },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };

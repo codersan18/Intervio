@@ -82,7 +82,10 @@ window.Runner = (() => {
     if (lang === 'jsx') return ts.send({ code: payload.code, jsx: true }, onStatus);
     if (lang === 'ng') return ts.send({ code: payload.code, ng: true }, onStatus);
     if (lang === 'node') return runNode(payload);
-    if (lang === 'sql') return sql.send({ code: payload.code, setup: window.SQL_SAMPLE_DB }, onStatus);
+    if (lang === 'sql') {
+      const request = payload.mode === 'test' ? payload : { code: payload.code, setup: window.SQL_SAMPLE_DB };
+      return sql.send(request, onStatus);
+    }
     if (lang === 'postgresql') return postgres.send(payload, onStatus);
     if (lang === 'mongodb') return mongo.send(payload, onStatus);
     return runJS(payload);
