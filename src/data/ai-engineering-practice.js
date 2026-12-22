@@ -1,21 +1,7 @@
 // AI Engineering exercises use fixed inputs so checks can run in the browser.
 (() => {
-  const topic = 'ai-engineering';
+  const exercise = window.pythonPracticeExercise.bind(null, 'ai-engineering');
   const test = (label, args, expected) => ({ label, args, expected });
-
-  function exercise(id, title, difficulty, tags, signature, instructions, hint, starter, solution, tests) {
-    const [fnName, parameters] = signature.slice(0, -1).split('(');
-    const sample = tests[0];
-    const inputs = Object.fromEntries(parameters.split(', ').map((name, index) => [name, sample.args[index]]));
-    const program = body => 'def ' + signature + ':\n' +
-      body.split('\n').map(line => line ? '    ' + line : '').join('\n') + '\n';
-    return {
-      id: topic + '-' + id, title, difficulty, tags, fnName, hint, tests,
-      description: '<p>Complete <code>' + signature + '</code>.</p><p>' + instructions + '</p>',
-      fixture: JSON.stringify({ inputs, expected: sample.expected }, null, 2),
-      starter: { [topic]: program(starter) }, solution: { [topic]: program(solution) },
-    };
-  }
 
   const problems = [
     exercise('request-cost', 'Calculate token usage cost', 'Easy', ['Token usage', 'Cost'],

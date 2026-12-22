@@ -327,6 +327,10 @@
 
   // ---------------- Views ----------------
   const allLessons = () => window.TRACKS.flatMap(t => t.lessons.map(l => ({ ...l, track: t })));
+  function checkPythonPractice(code, { fnName, tests }, onStatus) {
+    return window.Runner.run('py', { mode: 'test', code, fnName, tests }, onStatus);
+  }
+
   const practiceTopics = {
     algorithms: {
       name: 'Algorithms', problems: window.PROBLEMS,
@@ -441,9 +445,14 @@
     },
     'ai-engineering': {
       name: 'AI Engineering', problems: window.AiEngineeringPractice.problems, editorLang: 'py',
-      grade: (code, { fnName, tests }, onStatus) =>
-        window.Runner.run('py', { mode: 'test', code, fnName, tests }, onStatus),
+      grade: checkPythonPractice,
       description: 'Write Python functions for token costs, retrieval, structured responses, and model evaluation. The checks use sample data and require no model API key.',
+      button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'Sample input and expected output (JSON)',
+    },
+    'ai-workflows': {
+      name: 'AI Agents & Workflows', problems: window.AiWorkflowsPractice.problems, editorLang: 'py',
+      grade: checkPythonPractice,
+      description: 'Write Python functions for tool validation, retries, workflow scheduling, approvals, and trace limits. Check your results against recorded scenarios in the browser.',
       button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'Sample input and expected output (JSON)',
     },
     pandas: {

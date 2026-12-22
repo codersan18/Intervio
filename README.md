@@ -112,6 +112,8 @@ The **Python for Data (pandas)** tab has six DataFrame exercises on filtering, c
 
 The **AI Engineering** tab has six Python exercises on token costs, vector search, structured responses, citations, retrieval metrics and model regressions. The checks use sample data in the browser and require no model API key.
 
+The **AI Agents & Workflows** tab has six Python exercises on tool arguments, idempotency, retry delays, dependencies, approval states and trace limits. Automatic checks replay recorded scenarios in the browser.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

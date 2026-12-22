@@ -39,6 +39,19 @@ window.practiceTestPayload = (code, problem) => ({
   fnName: 'checkPractice',
   tests: problem.tests,
 });
+window.pythonPracticeExercise = (topic, id, title, difficulty, tags, signature, instructions, hint, starter, solution, tests) => {
+  const [fnName, parameters] = signature.slice(0, -1).split('(');
+  const sample = tests[0];
+  const inputs = Object.fromEntries(parameters.split(', ').map((name, index) => [name, sample.args[index]]));
+  const program = body => 'def ' + signature + ':\n' +
+    body.split('\n').map(line => line ? '    ' + line : '').join('\n') + '\n';
+  return {
+    id: topic + '-' + id, title, difficulty, tags, fnName, hint, tests,
+    description: '<p>Complete <code>' + signature + '</code>.</p><p>' + instructions + '</p>',
+    fixture: JSON.stringify({ inputs, expected: sample.expected }, null, 2),
+    starter: { [topic]: program(starter) }, solution: { [topic]: program(solution) },
+  };
+};
 window.addTrack = (t) => {
   t.lessons.forEach(l => { l.minutes = l.minutes || 6; });
   window.TRACKS.push(t);

@@ -575,7 +575,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${p.id}`);
   }
 
-  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems, ...win.AngularPractice.problems, ...win.NodePractice.problems, ...win.SystemDesignPractice.problems, ...win.SqlPractice.problems, ...win.PandasPractice.problems, ...win.AiEngineeringPractice.problems]) {
+  for (const p of [...win.HTML_PROBLEMS, ...win.CSS_PROBLEMS, ...win.NextPractice, ...win.SpringPractice.problems, ...win.ApiPractice, ...win.PostgresPractice, ...win.MongoPractice, ...win.GitPractice.problems, ...win.LinuxPractice.problems, ...win.DockerPractice.problems, ...win.KubernetesPractice.problems, ...win.CloudPractice.problems, ...win.CicdPractice.problems, ...win.JavaPractice.problems, ...win.CsharpPractice.problems, ...win.GoPractice.problems, ...win.ReactPractice.problems, ...win.AngularPractice.problems, ...win.NodePractice.problems, ...win.SystemDesignPractice.problems, ...win.SqlPractice.problems, ...win.PandasPractice.problems, ...win.AiEngineeringPractice.problems, ...win.AiWorkflowsPractice.problems]) {
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
@@ -613,10 +613,7 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     console.log(`  ✓ ${problem.id}`);
   }
 
-  console.log('AI Engineering practice');
-  if (!python) console.log('  - skipped (no Python installed)');
-  else {
-    const script = `
+  const pythonPracticeScript = `
 import json, sys
 
 problem = json.load(sys.stdin)
@@ -628,11 +625,20 @@ def grade(code):
 
 print(json.dumps([grade(problem["solution"]), grade(problem["starter"])]))
 `;
-    for (const problem of win.AiEngineeringPractice.problems) {
+  for (const [name, topic, problems] of [
+    ['AI Engineering', 'ai-engineering', win.AiEngineeringPractice.problems],
+    ['AI Agents & Workflows', 'ai-workflows', win.AiWorkflowsPractice.problems],
+  ]) {
+    console.log(name + ' practice');
+    if (!python) {
+      console.log('  - skipped (no Python installed)');
+      continue;
+    }
+    for (const problem of problems) {
       checks++;
       const { id, fnName, tests, solution, starter } = problem;
-      const input = JSON.stringify({ fnName, tests, solution: solution['ai-engineering'], starter: starter['ai-engineering'] });
-      const result = spawnSync(python, ['-I', '-X', 'utf8', '-c', script], { input, encoding: 'utf8', timeout: 20000 });
+      const input = JSON.stringify({ fnName, tests, solution: solution[topic], starter: starter[topic] });
+      const result = spawnSync(python, ['-I', '-X', 'utf8', '-c', pythonPracticeScript], { input, encoding: 'utf8', timeout: 20000 });
       if (result.status !== 0) {
         fail(`${id}: ${result.error ?? result.stderr}`);
         continue;
