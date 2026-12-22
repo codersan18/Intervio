@@ -19,6 +19,77 @@ window.INTERVIEW_ROLES = [
     ],
   },
   {
+    id: 'javascript',
+    name: 'JavaScript',
+    category: 'fundamentals',
+    icon: 'JS',
+    color: '#f7df1e',
+    desc: 'Core JavaScript, including scope, objects, modules, and asynchronous execution.',
+    topics: 'JavaScript language semantics including lexical scope and closures, this binding, prototype lookup, equality and coercion, nullish defaults, immutable updates, ES module live bindings, promises and async/await, microtask ordering, error handling, and a small function implementation',
+    questions: [
+      IQ(
+        'A for loop declares its counter with var and queues a microtask to print it on each of three iterations. What is printed when the loop runs from 0 to 2, and how would let change the result?',
+        '3;shared|same binding|one binding;microtask|after the loop|after the current stack;0;1;2;per-iteration|per iteration|new binding|separate binding',
+        'The var version prints 3 three times. The callbacks close over one shared binding and run after the loop finishes. With let, a new binding is created for each iteration, so the callbacks print 0, 1, and 2.',
+      ),
+      IQ(
+        'In strict mode, why can assigning obj.read to a standalone variable change what this means when you call it? How can you preserve the receiver?',
+        'call site|call-site|how it is called;receiver|obj;undefined;bind|wrapper;lexical|surrounding scope',
+        'For an ordinary function, the call site determines the receiver. obj.read() calls it with obj as this. A standalone read() has undefined as this in strict mode. Use obj.read.bind(obj) or a wrapper that calls obj.read(). Arrow functions capture this from their surrounding lexical scope.',
+      ),
+      IQ(
+        'If parent is { status: "ready" } and child is Object.create(parent), what happens when you read child.status, assign child.status = "busy", and then delete child.status? How do you distinguish own and inherited properties?',
+        'prototype|inherit;ready;shadow|own property;busy;object.hasown|hasownproperty',
+        'The first read finds "ready" on the prototype. For an ordinary writable data property, the assignment creates an own property with "busy" and shadows the prototype property. Deleting that own property makes the next read find "ready" again. Object.hasOwn(child, "status") distinguishes an own property from one found through inheritance.',
+      ),
+      IQ(
+        'Compare ===, Object.is, and Set membership for NaN and signed zero. How many entries are in new Set([NaN, NaN, -0, +0])?',
+        'nan;strict equality|===;object.is;signed zero|negative zero|-0;samevaluezero|same value zero;two|2',
+        'Strict equality treats NaN as unequal to itself and the two zeros as equal. Object.is treats NaN values as equal and distinguishes -0 from +0. Set uses SameValueZero, which treats both NaN values as equal and both zeros as equal. The set has two entries.',
+      ),
+      IQ(
+        'A settings object may specify retries as 0, null, or undefined. How would you default to 3 only for missing values? Compare ??, ||, and a destructuring default.',
+        '??|nullish;null;undefined;falsy|false;preserve|keep;destructur',
+        'Use settings.retries ?? 3. Nullish coalescing defaults for null and undefined, so it preserves 0. The || operator defaults for every falsy value, including 0, false, and the empty string. A destructuring default applies when the property is undefined, including when it is missing, but leaves null as null.',
+      ),
+      IQ(
+        'What is the output order when code logs A, schedules a setTimeout to log T, schedules a resolved promise handler to log P, queues a microtask to log M, and then logs B?',
+        'a, b, p, m, t|a b p m t|a → b → p → m → t;sync;microtask;queue|fifo;timer|task',
+        'The order is A, B, P, M, T. The synchronous logs run first. The promise handler and queueMicrotask callback enter the microtask queue in that order. The runtime drains those microtasks after the current code finishes, before it runs the timer task.',
+      ),
+      IQ(
+        'Why does awaiting items.forEach(async item => save(item)) fail to wait for all saves? Show how you would run the saves sequentially or concurrently.',
+        'foreach;undefined|ignores|discard;for...of|for of|for-of;await;promise.all;map',
+        'forEach ignores callback return values and returns undefined. Awaiting that result does not wait for the callback promises. For sequential work, use a for...of loop and await each save. For concurrent work, map items to promises and await Promise.all on the resulting array.',
+      ),
+      IQ(
+        'Three independent requests start together and one rejects early. What does Promise.all do, what happens to the other requests, and when would you use Promise.allSettled?',
+        'reject|fail fast|fail-fast;continue|not cancel|still run;allsettled;fulfilled|status;reason|error;input order|same order',
+        'Promise.all rejects as soon as one input rejects. It does not cancel the remaining operations. Use Promise.allSettled when you need every outcome. It waits for all inputs and returns entries in input order, each with a fulfilled value or a rejection reason.',
+      ),
+      IQ(
+        'An ES module exports a let binding called count and changes it after an importer loads the module. What does the importer read, and can it assign a different value to the import?',
+        'live binding|live reference|live;updated|latest|current;read-only|readonly|cannot assign|cannot reassign;exporter|exporting module|exported module',
+        'The import is a live binding. When the exporting module changes count, a later read in the importer sees the current value. The importer cannot reassign its imported binding. If the value is a mutable object, this does not by itself freeze the object.',
+      ),
+      IQ(
+        'Inside an async function, compare return load() and return await load() in a try block. If load returns a promise that rejects later, which version reaches the local catch?',
+        'return await;reject;catch;try;synchronous throw|throws synchronously|synchronous error',
+        'return await load() turns the rejection into an exception at the await inside the try block, so the local catch runs. return load() returns the promise without awaiting it in the try block, so a later rejection propagates to the caller. A synchronous throw from calling load would reach the local catch in either version.',
+      ),
+      IQ(
+        'If you copy a settings object with object spread and then change a nested settings value in the copy, what happens to the original? How would you update a nested field without changing the original?',
+        'shallow;reference|shared;nested;copy|spread;paths|level|layer',
+        'Object spread makes a shallow copy. The nested object is still shared by reference, so mutating it through the copy also changes the original. Copy each object along the path to the nested field before setting the new value. Unchanged branches can remain shared.',
+      ),
+      IQ(
+        'Describe how you would implement once(fn) for a synchronous function so its first successful call runs fn and later calls return the same result, including undefined. Preserve this and the arguments on the first call.',
+        'closure;flag|boolean;result|cache;undefined;apply|reflect.apply|this;arguments|args;throw|error',
+        'Return an ordinary function that closes over a completion flag and a cached result. If the flag is set, return the cached result. Otherwise call fn with fn.apply(this, args), store the returned value, and then set the flag. If fn throws, leave the flag clear so a later call can retry. Keep the flag separate from the result because undefined is a valid result.',
+      ),
+    ],
+  },
+  {
     id: 'backend',
     name: 'Backend Developer',
     icon: '🛠️',

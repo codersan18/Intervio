@@ -123,7 +123,7 @@ The **Python** tab has six exercises on sorting records, counting words, parsing
 The **Data Structures & Algorithms** tab has six exercises on lower bounds, prefix sums, linked lists, graph distances, tries and union–find. Each exercise runs the same automatic tests in JavaScript and Python.
 
 ### AI mock interviews
-Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
+Mock interviews cover all 28 technologies and three additional roles (Frontend Developer, Backend Developer and Behavioral / HR). The dedicated **JavaScript** interview includes 12 built-in questions on scope, objects, modules, promises and asynchronous execution. The interviewer asks one question at a time and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 
 ### Progress tracking & accounts
 Dashboard with completed lessons, solved problems, interview scores and a daily streak. Use it as a guest (progress stays in your browser), or **create a free account** to save your progress and continue on any device. Guest progress is added to your account when you sign up.

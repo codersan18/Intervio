@@ -2,7 +2,7 @@
 // technology track that has an interview bank into a mock-interview role.
 (() => {
   const legacy = {
-    javascript: { category: 'fundamentals', icon: 'JS', roleId: 'frontend' },
+    javascript: { category: 'fundamentals', icon: 'JS', roleId: 'javascript' },
     python: { category: 'fundamentals', icon: 'Py', roleId: 'python' },
     dsa: { category: 'fundamentals', icon: 'DSA', roleId: 'dsa', color: '#22c55e' },
   };
