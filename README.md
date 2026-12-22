@@ -116,6 +116,8 @@ The **AI Agents & Workflows** tab has six Python exercises on tool arguments, id
 
 The **TypeScript** tab has six exercises on nullable values, discriminated unions, generics, type predicates, mapped types and overloads. Checks compile each solution in strict mode, verify its public types and run the compiled function against example inputs.
 
+The **JavaScript** tab has six exercises on defaults, Maps, memoization, event subscriptions, promises and debouncing. Checks run JavaScript in the browser with fixed inputs and a simulated clock for timer exercises.
+
 ### AI mock interviews
 Realistic interviews for 30 roles and technologies — every technology above plus Frontend, Backend, Python, Java, DSA, SQL and Behavioral/HR — at intern → senior level. The interviewer asks one question at a time, reacts to your answers, and gives you a **scored feedback report** with strengths, improvements and model answers. Optional text-to-speech reads the questions aloud.
 

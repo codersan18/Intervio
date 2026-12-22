@@ -346,6 +346,11 @@
       name: 'Algorithms', problems: window.PROBLEMS,
       description: 'Solve interview-style coding problems in JavaScript or Python and check your code against test cases.',
     },
+    javascript: {
+      name: 'JavaScript', problems: window.JavaScriptPractice.problems, grade: checkJavaScriptPractice,
+      description: 'Practice JavaScript objects, collections, closures, events, promises, and timers. Check your functions against scenarios that run in the browser.',
+      button: 'Run checks', checksTitle: 'Behavior checks', fixtureTitle: 'Sample scenario',
+    },
     html: {
       name: 'HTML', problems: window.HTML_PROBLEMS, grade: checkHtml,
       description: 'Write HTML and check the structure, elements, and attributes against each exercise’s requirements.',
@@ -851,7 +856,7 @@
       const cat = window.CATEGORIES.find(c => c.id === track.category);
       const n = track.lessons.filter(l => Store.data.lessons[l.id]).length;
       const practiceTopic = practiceTopics[track.id]?.grade ? track.id :
-        ['javascript', 'python', 'dsa'].includes(track.id) ? 'algorithms' : null;
+        ['python', 'dsa'].includes(track.id) ? 'algorithms' : null;
       const practice = practiceTopics[practiceTopic];
       view.innerHTML = `
         <button class="btn ghost sm" id="back">← Technologies</button>
