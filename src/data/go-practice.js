@@ -118,6 +118,7 @@
         return binary(first, left, value(third));
       }
       case 'invoke': return invoke(value(first), second.map(value));
+      case 'pair': return [value(first), value(second)];
       case 'call': return call(value(first), second, third.map(value));
       case 'slice': {
         const receiver = value(first);
@@ -144,6 +145,9 @@
   }
 
   function checkedOutput(value, type) {
+    if (type === '(int, int)' && Array.isArray(value)) {
+      return value.map(item => checkedOutput(item, 'int'));
+    }
     if (type === 'int') {
       const number = int(value);
       const asNumber = Number(number);

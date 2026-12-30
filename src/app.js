@@ -393,24 +393,31 @@
     };
 
     if (code) bindDocSubmission($('#doc-code-form'), 'Running code checks…', async (submission, report) => {
-      const { lang, fnName, tests, columns, output } = code;
-      if (lang === 'html' || lang === 'css') {
-        const result = lang === 'html' ? checkHtml(submission, code) : await checkCss(submission, code);
-        return result.ok ? { checks: result.results.map(result => ({ ...result, detail: 'Review this requirement.' })) }
-          : { error: result.error };
-      }
-      const result = await window.Runner.run(lang, { mode: tests ? 'test' : 'run', code: submission, fnName, tests }, report);
+      const { lang, fnName, tests, columns, output, problem, grade, contract, append = '' } = code;
+      const result = await (
+        grade ? grade(submission, code, report) :
+        lang === 'html' ? checkHtml(submission, code) :
+        lang === 'css' ? checkCss(submission, code) :
+        lang === 'jsx' ? window.ReactPreview.check(submission, code, report) :
+        lang === 'ng' ? window.AngularPreview.check(submission, code, report) :
+        window.Runner.run(lang, {
+          mode: tests || problem ? 'test' : 'run',
+          code: submission + append, fnName, tests, problem, contract, unorderedObjectKeys: true
+        }, report)
+      );
       if (!result.ok) return { error: result.error };
-      if (tests) {
-        return { checks: result.results.map(({ pass, got, error }, i) => ({
-          pass, label: tests[i].label,
-          detail: error || `Expected ${JSON.stringify(tests[i].expected)}, received ${JSON.stringify(got)}.`
+      if (result.results) {
+        return { checks: result.results.map(({ label, pass, got, expected, error }, i) => ({
+          pass, label: label || tests?.[i]?.label,
+          detail: error || (expected === undefined ? 'Review this requirement.' :
+            `Expected ${JSON.stringify(expected)}, received ${got === undefined ? '(no value)' : JSON.stringify(got)}.`)
         })) };
       }
-      const lines = (result.output || '').trim().split(/\r?\n/).map(line => line.trim().replace(/\s+/g, ' '));
+      const lines = result.output ? result.output.trim().split(/\r?\n/).map(normalizeDocOutput) : [];
       const checks = output.map((expected, i) => ({
-        label: `${columns ? 'Row' : 'Line'} ${i + 1}`, pass: expected === lines[i],
-        detail: `Expected ${expected}. Received ${lines[i] || '(nothing)'}.`
+        label: `${columns ? 'Row' : 'Line'} ${i + 1}`,
+        pass: expected === '?nonempty' ? Boolean(lines[i]) : expected.split(' /or/ ').some(value => normalizeDocOutput(value) === lines[i]),
+        detail: `Expected ${expected === '?nonempty' ? 'a line of text' : expected}. Received ${lines[i] || '(nothing)'}.`
       }));
       checks.push({ label: 'Number of output lines', pass: lines.length === output.length, detail: `Expected ${output.length}.` });
       if (columns) checks.push({
@@ -429,6 +436,14 @@
       ]);
       return reply.ok && reply.text?.trim() ? { text: reply.text } : { error: reply.error || 'The AI provider returned an empty response.' };
     });
+  }
+
+  function normalizeDocOutput(line) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+      try { return JSON.stringify(JSON.parse(trimmed)); } catch (_) { /* The output is ordinary text. */ }
+    }
+    return trimmed.startsWith('"') ? trimmed : trimmed.replace(/\s+/g, ' ');
   }
 
   function bindDocSubmission(form, pending, check) {

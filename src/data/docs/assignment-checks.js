@@ -255,8 +255,9 @@ window.DocAssignments = (() => {
   }
 
   function codeCheck(trackId, pageId) {
-    return codeByPage[trackId + '/' + pageId];
+    const key = trackId + '/' + pageId;
+    return codeByPage[key] || window.DocCodeExercises[key];
   }
 
-  return { fields, agrees, codeCheck, authoredPages: Object.keys(fieldsByPage), codePages: Object.keys(codeByPage) };
+  return { fields, agrees, codeCheck, authoredPages: Object.keys(fieldsByPage), codePages: [...Object.keys(codeByPage), ...Object.keys(window.DocCodeExercises)] };
 })();

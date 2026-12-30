@@ -14,12 +14,16 @@ function fmt(v) {
   } catch (_) { return String(v); }
 }
 
-function deepEqual(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b);
+function deepEqual(a, b, unorderedObjectKeys) {
+  const sortObjectKeys = (_, value) => {
+    if (!unorderedObjectKeys || !value || Object.getPrototypeOf(value) !== Object.prototype) return value;
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
+  };
+  return JSON.stringify(a, sortObjectKeys) === JSON.stringify(b, sortObjectKeys);
 }
 
 self.onmessage = async (e) => {
-  const { mode, code, fnName, tests } = e.data;
+  const { mode, code, fnName, tests, unorderedObjectKeys } = e.data;
   const logs = [];
   let indent = '';
   const push = (prefix) => (...args) => logs.push(indent + prefix + args.map(fmt).join(' '));
@@ -87,7 +91,7 @@ self.onmessage = async (e) => {
       try {
         let got = fn(...args);
         if (got && typeof got.then === 'function') got = await got;
-        results.push({ pass: deepEqual(got, t.expected), got: got === undefined ? null : got, expected: t.expected, args: t.args });
+        results.push({ pass: deepEqual(got, t.expected, unorderedObjectKeys), got: got === undefined ? null : got, expected: t.expected, args: t.args });
       } catch (err) {
         results.push({ pass: false, error: fmt(err), expected: t.expected, args: t.args });
       }

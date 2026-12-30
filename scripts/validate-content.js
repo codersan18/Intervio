@@ -435,7 +435,7 @@ function runPy(code) {
       }
       const check = win.DocAssignments.codeCheck(track.id, page.id);
       if (check && (!check.instruction || !(check.starter ?? example.run ?? example.code)?.trim() ||
-        !(check.tests?.length || check.output?.length || check.checks?.length))) {
+        !(check.tests?.length || check.output?.length || check.checks?.length || check.problem?.tests?.length))) {
         fail(`${id}: incomplete assignment code check`);
       }
     }
@@ -443,6 +443,7 @@ function runPy(code) {
   for (const id of [...win.DocAssignments.authoredPages, ...win.DocAssignments.codePages]) {
     if (!assignmentIds.has(id)) fail(`${id}: assignment check refers to a missing page`);
   }
+  if (new Set(win.DocAssignments.codePages).size !== win.DocAssignments.codePages.length) fail('Duplicate documentation code check');
   console.log(`  ✓ ${assignmentIds.size} assignments, ${assignmentFieldCount} answer fields, ${win.DocAssignments.codePages.length} code checks`);
   const hasPandas = python && runPy("from importlib.util import find_spec; raise SystemExit(find_spec('pandas') is None)").status === 0;
   for (const [trackId, sections] of Object.entries(win.DOCS || {})) {

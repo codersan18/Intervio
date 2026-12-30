@@ -25,9 +25,18 @@
     switch (command) {
       case 'cat':
         return from(args);
-      case 'grep':
-        if (args[0] !== '-F' || args.length < 2) break;
-        return outputLines(lines(from(args.slice(2))).filter(line => line.includes(args[1])));
+      case 'grep': {
+        const flags = new Set();
+        while (/^-[Fn]+$/.test(args[0])) {
+          for (const flag of args.shift().slice(1)) flags.add(flag);
+        }
+        if (!args.length || !flags.has('F') && !flags.has('n')) break;
+        const [search, ...paths] = args;
+        // The simulated exercises use literal markers, even when the learner omits -F.
+        if (!flags.has('F') && /[^\w -]/.test(search)) break;
+        return outputLines(lines(from(paths)).flatMap((line, i) =>
+          line.includes(search) ? [flags.has('n') ? (i + 1) + ':' + line : line] : []));
+      }
       case 'head':
       case 'tail': {
         if (args[0] !== '-n' || !/^\d+$/.test(args[1]) || args.length > 3) break;
@@ -35,12 +44,31 @@
         const rows = lines(from(args.slice(2)));
         return outputLines(command === 'head' ? rows.slice(0, count) : rows.slice(Math.max(0, rows.length - count)));
       }
-      case 'sort':
+      case 'sort': {
+        let numeric = false, reverse = false;
+        while (/^-[nr]+$/.test(args[0])) {
+          const flag = args.shift();
+          numeric ||= flag.includes('n');
+          reverse ||= flag.includes('r');
+        }
         if (args.length > 1) break;
-        return outputLines(lines(from(args)).sort());
-      case 'uniq':
+        const rows = lines(from(args)).sort();
+        if (numeric) rows.sort((a, b) => (parseFloat(a) || 0) - (parseFloat(b) || 0));
+        if (reverse) rows.reverse();
+        return outputLines(rows);
+      }
+      case 'uniq': {
+        const counts = args[0] === '-c';
+        if (counts) args.shift();
         if (args.length > 1) break;
-        return outputLines(lines(from(args)).filter((line, i, rows) => line !== rows[i - 1]));
+        const groups = [];
+        for (const line of lines(from(args))) {
+          const last = groups.at(-1);
+          if (last?.line === line) last.count++;
+          else groups.push({ line, count: 1 });
+        }
+        return outputLines(groups.map(({ line, count }) => counts ? String(count).padStart(7) + ' ' + line : line));
+      }
       case 'wc': {
         if (args[0] !== '-l' || args.length > 2) break;
         const count = from(args.slice(1)).split('\n').length - 1;

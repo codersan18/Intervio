@@ -125,7 +125,8 @@
     }
 
     expect('return');
-    const tree = expression();
+    let tree = expression();
+    if (go && take(',')) tree = ['pair', tree, expression()];
     if (go) take(';');
     else expect(';');
     if (peek() !== undefined) throw syntax('Write one return statement', peek());
