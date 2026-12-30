@@ -348,6 +348,9 @@ details.schema { margin: 12px 0; }
 .docs-page h1 { margin: 4px 0 14px; }
 .docs-page h2 { margin: 26px 0 8px; font-size: 20px; }
 .docs-page h3 { margin: 20px 0 6px; font-size: 16px; }
+.doc-guide { margin: 0 0 26px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.doc-guide .exercise h3 { margin-top: 0; }
+.doc-guide .exercise details p { margin-bottom: 0; }
 .docs-page table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 14px; }
 .docs-page th, .docs-page td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .docs-page th { color: var(--muted); font-weight: 600; }

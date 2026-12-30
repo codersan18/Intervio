@@ -409,6 +409,16 @@ function runPy(code) {
   }
 
   console.log('Documentation');
+  for (const track of win.TRACKS) {
+    const guides = (win.DOCS[track.id] || []).flatMap(section => section.pages).filter(page => page.guide);
+    if (!guides.length) fail(`${track.id}: missing a guided documentation lesson`);
+    for (const page of guides) {
+      const { intro, example, walkthrough, task, outcome } = page.guide;
+      if (![intro, example?.run ?? example?.code, walkthrough, task, outcome].every(text => typeof text === 'string' && text.trim())) {
+        fail(`${track.id}/${page.id}: incomplete guided lesson`);
+      }
+    }
+  }
   const hasPandas = python && runPy("from importlib.util import find_spec; raise SystemExit(find_spec('pandas') is None)").status === 0;
   for (const [trackId, sections] of Object.entries(win.DOCS || {})) {
     const docTrack = win.TRACKS.find(t => t.id === trackId);
@@ -426,7 +436,7 @@ function runPy(code) {
         if (!p.id || !p.title || !Array.isArray(p.body) || !p.body.length) { fail(`${trackId}: incomplete doc page ${p.id}`); continue; }
         if (ids.has(p.id)) fail(`${trackId}: duplicate doc page id ${p.id}`);
         ids.add(p.id);
-        for (const part of p.body) {
+        for (const part of p.guide ? [p.guide.example, ...p.body] : p.body) {
           if (typeof part === 'string' || part.code !== undefined) continue;
           if (part.run === undefined) { fail(`${trackId}/${p.id}: unknown body part`); continue; }
           examples++;
