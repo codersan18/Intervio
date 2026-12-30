@@ -330,8 +330,8 @@
       <h2 id="doc-guide-title">Learn by example</h2>
       <p>${esc(guide.intro)}</p>
       <h3>Worked example</h3>
-      ${renderDocBody([guide.example], lang)}
-      <p>${esc(guide.walkthrough)}</p>
+      ${guide.walkthrough ? `<p>${esc(guide.walkthrough)}</p>` : ''}
+      <div id="doc-worked-example">${renderDocBody([guide.example], lang)}</div>
       <div class="exercise">
         <h3>Assignment</h3>
         <p>${esc(guide.task)}</p>
@@ -660,7 +660,8 @@
               <div class="doc-tile-actions"><button class="btn sm" data-course="${t.id}">Open course</button></div></div>`;
           }
           const pages = docPages(t.id), qs = qaItems(t.id);
-          const examples = pages.reduce((n, p) => n + Number(!!p.guide) + p.body.filter(b => b.run !== undefined || b.code !== undefined).length, 0);
+          const examples = pages.reduce((n, p) => n + Number(!!p.guide && !p.body.includes(p.guide.example))
+            + p.body.filter(b => b.run !== undefined || b.code !== undefined).length, 0);
           const knownN = qs.filter(i => known[qaId(t.id, i)]).length;
           const lastPage = pages.find(p => p.id === last[t.id]);
           return `<div class="card doc-tile">${head}<span class="pill ok">Available</span></div>
@@ -709,7 +710,6 @@
       let idx = pages.findIndex(p => p.id === (page || Store.data.docsLast[trackId]));
       if (idx < 0) idx = 0;
       const p = pages[idx];
-      const guidePage = pages.find(doc => doc.guide);
       const docLang = track.docsLang || track.lang;
       if (Store.data.docsLast[trackId] !== p.id) { Store.data.docsLast[trackId] = p.id; Store.save(); }
       const prev = pages[idx - 1], next = pages[idx + 1];
@@ -730,9 +730,9 @@
           <article class="card docs-page lesson-body">
             <div class="muted small">${esc(track.name)} · ${esc(p.section)} · page ${idx + 1} of ${pages.length}</div>
             <h1>${esc(p.title)}</h1>
-            ${p.guide ? renderDocGuide(p.guide, docLang) : guidePage ?
-              `<button class="btn sm" data-page="${esc(guidePage.id)}">Guided lesson · ${esc(guidePage.title)}</button>` : ''}
-            ${renderDocBody(p.body, docLang)}
+            ${p.guide ? renderDocGuide(p.guide, docLang) : ''}
+            ${renderDocBody(p.body.map(part => part === p.guide?.example
+              ? '<p><a href="#doc-worked-example">See the worked example above</a>.</p>' : part), docLang)}
             <div class="docs-pager">
               ${prev ? `<button class="btn" data-page="${prev.id}">❮ ${esc(prev.title)}</button>` : '<span></span>'}
               ${next ? `<button class="btn primary" data-page="${next.id}">${esc(next.title)} ❯</button>` : `<button class="btn primary" data-ttab="qa">Interview questions ❯</button>`}

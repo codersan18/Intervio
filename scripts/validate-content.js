@@ -410,10 +410,10 @@ function runPy(code) {
 
   console.log('Documentation');
   for (const track of win.TRACKS) {
-    const guides = (win.DOCS[track.id] || []).flatMap(section => section.pages).filter(page => page.guide);
-    if (!guides.length) fail(`${track.id}: missing a guided documentation lesson`);
-    for (const page of guides) {
-      const { intro, example, walkthrough, task, outcome } = page.guide;
+    const pages = (win.DOCS[track.id] || []).flatMap(section => section.pages);
+    if (!pages.length) fail(`${track.id}: no documentation pages`);
+    for (const page of pages) {
+      const { intro, example, walkthrough, task, outcome } = page.guide || {};
       if (![intro, example?.run ?? example?.code, walkthrough, task, outcome].every(text => typeof text === 'string' && text.trim())) {
         fail(`${track.id}/${page.id}: incomplete guided lesson`);
       }
@@ -436,7 +436,8 @@ function runPy(code) {
         if (!p.id || !p.title || !Array.isArray(p.body) || !p.body.length) { fail(`${trackId}: incomplete doc page ${p.id}`); continue; }
         if (ids.has(p.id)) fail(`${trackId}: duplicate doc page id ${p.id}`);
         ids.add(p.id);
-        for (const part of p.guide ? [p.guide.example, ...p.body] : p.body) {
+        const parts = p.guide && !p.body.includes(p.guide.example) ? [p.guide.example, ...p.body] : p.body;
+        for (const part of parts) {
           if (typeof part === 'string' || part.code !== undefined) continue;
           if (part.run === undefined) { fail(`${trackId}/${p.id}: unknown body part`); continue; }
           examples++;
