@@ -351,6 +351,14 @@ details.schema { margin: 12px 0; }
 .doc-guide { margin: 0 0 26px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
 .doc-guide .exercise h3 { margin-top: 0; }
 .doc-guide .exercise details p { margin-bottom: 0; }
+.doc-assignment { margin-top: 14px; }
+.doc-assignment form { margin-top: 10px; }
+.doc-assignment .field .doc-answer-context { color: var(--text); font-size: inherit; font-weight: normal; }
+.doc-answer-context b { color: var(--accent); }
+.doc-submission { resize: vertical; }
+.doc-assignment-feedback { margin-top: 8px; overflow-wrap: anywhere; }
+.doc-assignment-feedback ul { margin: 4px 0 0; padding-inline-start: 20px; }
+.doc-ai-feedback { white-space: pre-wrap; }
 .docs-page table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 14px; }
 .docs-page th, .docs-page td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .docs-page th { color: var(--muted); font-weight: 600; }

@@ -409,6 +409,8 @@ function runPy(code) {
   }
 
   console.log('Documentation');
+  const assignmentIds = new Set();
+  let assignmentFieldCount = 0;
   for (const track of win.TRACKS) {
     const pages = (win.DOCS[track.id] || []).flatMap(section => section.pages);
     if (!pages.length) fail(`${track.id}: no documentation pages`);
@@ -416,9 +418,32 @@ function runPy(code) {
       const { intro, example, walkthrough, task, outcome } = page.guide || {};
       if (![intro, example?.run ?? example?.code, walkthrough, task, outcome].every(text => typeof text === 'string' && text.trim())) {
         fail(`${track.id}/${page.id}: incomplete guided lesson`);
+        continue;
+      }
+      const id = `${track.id}/${page.id}`;
+      assignmentIds.add(id);
+      const fields = win.DocAssignments.fields(track.id, page.id, outcome, task);
+      if (!fields.length) fail(`${id}: missing assignment checks`);
+      for (const { label, before, after, answers } of fields) {
+        assignmentFieldCount++;
+        const hasPrompt = label?.trim() || (typeof before === 'string' && typeof after === 'string' && (before + after).trim());
+        if (!hasPrompt || !answers.length || answers.some(answer => !answer.trim() || answer.length > 300 ||
+          !win.DocAssignments.agrees(answer, answer)) ||
+          ['', 'unrelated answer ~@@~'].some(wrong => answers.some(answer => win.DocAssignments.agrees(wrong, answer)))) {
+          fail(`${id}: invalid assignment result check`);
+        }
+      }
+      const check = win.DocAssignments.codeCheck(track.id, page.id);
+      if (check && (!check.instruction || !(check.starter ?? example.run ?? example.code)?.trim() ||
+        !(check.tests?.length || check.output?.length || check.checks?.length))) {
+        fail(`${id}: incomplete assignment code check`);
       }
     }
   }
+  for (const id of [...win.DocAssignments.authoredPages, ...win.DocAssignments.codePages]) {
+    if (!assignmentIds.has(id)) fail(`${id}: assignment check refers to a missing page`);
+  }
+  console.log(`  ✓ ${assignmentIds.size} assignments, ${assignmentFieldCount} answer fields, ${win.DocAssignments.codePages.length} code checks`);
   const hasPandas = python && runPy("from importlib.util import find_spec; raise SystemExit(find_spec('pandas') is None)").status === 0;
   for (const [trackId, sections] of Object.entries(win.DOCS || {})) {
     const docTrack = win.TRACKS.find(t => t.id === trackId);
