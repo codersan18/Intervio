@@ -1510,7 +1510,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
           ${grade ? `<span class="pill">${name}</span>` : '<div class="seg"><button data-lang="js">JavaScript</button><button data-lang="py">Python</button></div>'}
           ${path ? `<button class="btn sm" id="path-next">${path.index + 1 < path.goal.steps.length ? 'Next step →' : 'View learning path'}</button>` : ''}
         </div>
-        <div class="workspace">
+        <div class="workspace practice-workspace">
           <div class="pane left lesson-body">
             <h2>${esc(p.title)}</h2>
             <div class="row wrap" style="margin-bottom:10px">${p.tags.map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
@@ -1526,14 +1526,14 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
             <div id="hint-box"></div>
           </div>
           <div class="pane right">
-            <div class="row">
-              <span class="muted small">Ctrl+Enter to ${button?.toLowerCase() || 'run tests'}</span>
+            <div class="row practice-actions">
+              <span class="muted small practice-shortcut">Ctrl+Enter to ${button?.toLowerCase() || 'run tests'}</span>
               <span class="spacer"></span>
               <button class="btn sm ghost" id="reset">Reset</button>
-              <button class="btn primary" id="run">${button || '▶ Run tests'}</button>
+              <button class="btn primary" id="run" aria-controls="out">${button || '▶ Run tests'}</button>
             </div>
             <div id="editor" style="flex:1;display:flex;min-height:0"></div>
-            <div class="output" id="out" aria-live="polite"><span class="hint">${grade ? `Check your ${name} to see the results.` : 'Run your code to see test results.'}</span></div>
+            <div class="output" id="out" role="region" aria-label="Check results" aria-live="polite" tabindex="-1"><span class="hint">${grade ? `Check your ${name} to see the results.` : 'Run your code to see test results.'}</span></div>
           </div>
         </div>`;
       const out = $('#out');
@@ -1562,6 +1562,13 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
 
       const runButton = $('#run');
       const solvedPill = $('#solved-pill');
+      const phoneLayout = window.matchMedia('(max-width: 820px)');
+      const revealResults = () => {
+        out.scrollTop = 0;
+        if (!phoneLayout.matches || !out.isConnected) return;
+        out.focus({ preventScroll: true });
+        out.scrollIntoView({ block: 'start' });
+      };
       let busy = false;
       async function runTests() {
         if (busy) return;
@@ -1570,18 +1577,22 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
         const testedLang = lang;
         out.innerHTML = `<span class="hint">${grade ? 'Checking…' : 'Running tests…'}</span>`;
         const reportStatus = msg => { out.innerHTML = `<span class="hint">${esc(msg)}</span>`; };
-        const res = grade
-          ? await grade(ed.get(), p, reportStatus)
-          : await window.Runner.run(testedLang, { mode: 'test', code: ed.get(), fnName: p.fn[testedLang], tests: p.tests },
-            reportStatus);
-        busy = false;
-        runButton.disabled = false;
+        let res;
+        try {
+          res = grade
+            ? await grade(ed.get(), p, reportStatus)
+            : await window.Runner.run(testedLang, { mode: 'test', code: ed.get(), fnName: p.fn[testedLang], tests: p.tests }, reportStatus);
+        } catch (error) {
+          res = { ok: false, error: error.message || String(error) };
+        } finally {
+          busy = false;
+          runButton.disabled = false;
+        }
         Store.touch();
-        if (!res.ok) { renderRun(out, res); return; }
+        if (!res.ok) { renderRun(out, res); revealResults(); return; }
         const passed = res.results.filter(r => r.pass).length;
         const all = passed === res.results.length;
-        out.innerHTML = (res.output ? `<div class="hint">Console:\n${esc(res.output)}\n\n</div>` : '') +
-          `<div class="${all ? 'ok' : 'err'}"><b>${all ? `✔ All ${grade ? 'checks' : 'tests'} passed!` : `${passed}/${res.results.length} ${grade ? 'checks' : 'tests'} passed`}</b></div>` +
+        out.innerHTML = `<div class="${all ? 'ok' : 'err'}"><b>${all ? `✔ All ${grade ? 'checks' : 'tests'} passed!` : `${passed}/${res.results.length} ${grade ? 'checks' : 'tests'} passed`}</b></div>` +
           res.results.map((r, i) => grade
             ? `<div class="test-row"><span class="${r.pass ? 'ok' : 'err'}">${r.pass ? '✔ Pass' : '✖ Fix'}</span> ${esc(r.label)}` +
               (!r.pass && r.expected !== undefined ? `<div>Expected <b>${esc(JSON.stringify(r.expected))}</b>, ${r.error ? `<span class="err">${esc(r.error)}</span>` : `got <b>${esc(JSON.stringify(r.got))}</b>`}</div>` : '') +
@@ -1589,7 +1600,9 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
             : `<div class="test-row"><span class="${r.pass ? 'ok' : 'err'}">${r.pass ? '✔' : '✖'} Test ${i + 1}</span>  ` +
             `<span class="hint">${esc(p.fn[testedLang])}(${esc(r.args.map(a => JSON.stringify(a)).join(', '))})</span>` +
             (r.pass ? '' : `<div>expected <b>${esc(JSON.stringify(r.expected))}</b>, ${r.error ? `<span class="err">error: ${esc(r.error)}</span>` : `got <b>${esc(JSON.stringify(r.got))}</b>`}</div>`) +
-            '</div>').join('');
+            '</div>').join('') +
+          (res.output ? `<div class="hint">\nConsole:\n${esc(res.output)}</div>` : '');
+        revealResults();
         if (all && !Store.data.solved[p.id]) {
           Store.data.solved[p.id] = { lang: testedLang, at: Date.now() }; Store.save();
           solvedPill.innerHTML = '<span class="pill done">Solved</span>';
