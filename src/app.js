@@ -57,7 +57,7 @@
   let docDraftOwner = '';
   try { docDraftOwner = localStorage.getItem(OWNER_KEY) || ''; } catch (_) { /* Storage may be unavailable. */ }
   const docDraftPrefix = () => DOC_DRAFT_KEY + encodeURIComponent(docDraftOwner) + ':';
-  const emptyData = () => ({ lessons: {}, solved: {}, interviews: [], days: [], drafts: {}, qaKnown: {} });
+  const emptyData = () => ({ lessons: {}, solved: {}, interviews: [], days: [], drafts: {}, qaKnown: {}, learningGoal: null });
   const Store = {
     data: (() => {
       try { return { ...emptyData(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
@@ -96,6 +96,7 @@
       drafts: { ...a.drafts, ...b.drafts },
       parts: { ...(a.parts || {}), ...(b.parts || {}) },
       qaKnown: { ...(a.qaKnown || {}), ...(b.qaKnown || {}) },
+      learningGoal: (b.learningGoal?.selectedAt || 0) > (a.learningGoal?.selectedAt || 0) ? b.learningGoal : a.learningGoal,
     };
   }
 
@@ -191,7 +192,7 @@
     current = { name, params };
     if (cleanup) { try { cleanup(); } catch (_) { /* ignore */ } cleanup = null; }
     window.speechSynthesis && window.speechSynthesis.cancel();
-    const NAV_OF = { track: 'learn', lesson: 'learn', problem: 'practice', session: 'interview', report: 'interview', qa: 'docs' };
+    const NAV_OF = { learningPath: 'dashboard', track: 'learn', lesson: 'learn', problem: 'practice', session: 'interview', report: 'interview', qa: 'docs' };
     $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === (NAV_OF[name] || name)));
     view.className = 'view';
     view.scrollTop = 0;
@@ -760,6 +761,24 @@
     },
   };
   const allProblems = Object.values(practiceTopics).flatMap(topic => topic.problems);
+  const findLearningGoal = id => window.LEARNING_GOALS.find(goal => goal.id === id);
+  const learningStepDone = step => Boolean(step.lessonId
+    ? Store.data.lessons[step.lessonId]
+    : Store.data.solved[step.problemId]);
+
+  function openLearningStep(goal, index) {
+    const step = goal.steps[index];
+    if (!step) return go('learningPath');
+    if (step.lessonId) go('lesson', { trackId: step.trackId, lessonId: step.lessonId, goalId: goal.id });
+    else go('problem', { id: step.problemId, goalId: goal.id });
+  }
+
+  function learningActivity(goalId, item, id) {
+    const goal = findLearningGoal(goalId);
+    const index = goal?.steps.findIndex(step => step[item] === id) ?? -1;
+    return index >= 0 ? { goal, index } : null;
+  }
+
   const LANG_NAMES = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sql: 'SQL' };
   function lessonKind(l, track) {
     const q = (l.quiz || []).length;
@@ -803,12 +822,18 @@
       const lastTrack = window.TRACKS.find(t => t.id === d.lastTrack);
       const next = (lastTrack && lastTrack.lessons.map(l => ({ ...l, track: lastTrack })).find(l => !d.lessons[l.id])) || lessons.find(l => !d.lessons[l.id]);
       const nextProblem = allProblems.find(p => !d.solved[p.id]);
+      const goal = findLearningGoal(d.learningGoal?.id);
+      const goalDone = goal?.steps.filter(learningStepDone).length;
       const u = window.Cloud.user;
 
       view.innerHTML = `
         <div class="page-head"><div><h1>${u ? `Welcome back, ${esc(u.name)}` : 'Dashboard'}</h1>
-          <p>Pick a technology, learn the essentials, practise, then test yourself in a mock interview.</p></div>
-          <button class="btn primary" data-go="interview">Start a mock interview</button></div>
+          <p>${goal ? `${esc(goal.title)} · ${goalDone} of ${goal.steps.length} steps complete`
+            : 'Choose a goal and follow a short path of lessons and practice.'}</p></div>
+          <div class="learning-actions">
+            <button class="btn primary" data-go="learningPath">${goal ? (goalDone === goal.steps.length ? 'Review learning path' : 'Continue learning') : 'Start learning'}</button>
+            <button class="btn" data-go="interview">Start a mock interview</button>
+          </div></div>
         ${u ? '' : `<div class="notice">
           <div class="spacer"><b>Your progress is only saved in this browser.</b> <span class="muted">Sign in to keep it safe and use it on any device.</span></div>
           <button class="btn sm" data-go="account">Sign in</button>
@@ -822,7 +847,7 @@
         <div class="dash-grid">
           <div class="stack">
             <div class="card">
-              <h3>Continue</h3>
+              <h3>${lastTrack || doneLessons || solved ? 'Continue' : 'Suggested activities'}</h3>
               ${next ? `<div class="list-item">${badge(next.track)}<div class="spacer"><b>${esc(next.title)}</b><div class="muted small">${esc(next.track.name)} · ${lessonKind(next, next.track)} · ${next.minutes} min</div></div><button class="btn sm primary" data-lesson="${next.track.id}:${next.id}">Open lesson</button></div>`
                 : '<div class="list-item muted">You have completed every lesson.</div>'}
               ${nextProblem ? `<div class="list-item">${badge({ icon: '</>', color: '#64748b' })}<div class="spacer"><b>${esc(nextProblem.title)}</b><div class="muted small">Coding problem · ${nextProblem.difficulty} · ${nextProblem.tags.join(', ')}</div></div><button class="btn sm" data-problem="${nextProblem.id}">Solve</button></div>`
@@ -858,6 +883,67 @@
         </div>`;
       view.addEventListener('click', dashClicks);
       cleanup = () => view.removeEventListener('click', dashClicks);
+    },
+
+    learningPath({ choose = false } = {}) {
+      const goal = findLearningGoal(Store.data.learningGoal?.id);
+      if (!goal || choose) {
+        view.innerHTML = `
+          <div class="page-head">
+            <div><h1 id="learning-heading" tabindex="-1">Pick a learning goal</h1>
+              <p>Each path combines short lessons with practice you can check in the browser.</p></div>
+            <button class="btn ghost" id="learning-back">${goal ? '← Learning path' : '← Dashboard'}</button>
+          </div>
+          <div class="grid cols-2 learning-goals">${window.LEARNING_GOALS.map(item => `
+            <button type="button" class="card learning-goal" data-choose-goal="${item.id}">
+              <b>${esc(item.title)}</b>
+              <span class="muted">${esc(item.description)}</span>
+              <span class="small muted">${item.steps.length} steps${goal?.id === item.id ? ' · Current goal' : ''}</span>
+            </button>`).join('')}</div>`;
+        $('#learning-back').onclick = () => go(goal ? 'learningPath' : 'dashboard');
+        $$('[data-choose-goal]').forEach(button => button.onclick = () => {
+          Store.data.learningGoal = { id: button.dataset.chooseGoal, selectedAt: Date.now() };
+          Store.save();
+          go('learningPath');
+        });
+      } else {
+        const completed = goal.steps.filter(learningStepDone).length;
+        const next = goal.steps.findIndex(step => !learningStepDone(step));
+        view.innerHTML = `
+          <div class="page-head"><div><h1 id="learning-heading" tabindex="-1">${esc(goal.title)}</h1>
+            <p>${esc(goal.description)}</p></div>
+            <div class="learning-actions">
+              <button class="btn ghost" id="learning-back">← Dashboard</button>
+              <button class="btn" id="change-goal">Change goal</button>
+            </div>
+          </div>
+          <section class="card learning-path" aria-label="Learning path">
+            <div class="row wrap">
+              <div class="spacer"><h2>${next < 0 ? 'Path complete' : 'Your learning path'}</h2>
+                <p class="muted small">${completed} of ${goal.steps.length} steps complete</p></div>
+              ${next < 0 ? '' : `<button class="btn primary" data-learning-step="${next}">${completed ? 'Continue path' : 'Start path'}</button>`}
+            </div>
+            <progress class="learning-progress" value="${completed}" max="${goal.steps.length}" aria-label="Learning path progress"></progress>
+            <ol class="learning-steps">${goal.steps.map((step, index) => {
+              const lesson = Boolean(step.lessonId);
+              const track = lesson && window.TRACKS.find(item => item.id === step.trackId);
+              const item = lesson ? track.lessons.find(item => item.id === step.lessonId)
+                : allProblems.find(item => item.id === step.problemId);
+              const done = learningStepDone(step);
+              const type = lesson ? `Lesson · ${track.name} · ${item.minutes} min` : `Practice · ${item.difficulty}`;
+              const action = lesson ? 'Open lesson' : 'Open practice';
+              return `<li class="learning-step">
+                <div class="row wrap"><div class="spacer"><b>${esc(item.title)}</b>
+                  <div class="muted small">${esc(type)}${done ? ' · Completed' : ''}</div></div>
+                <button class="btn sm" data-learning-step="${index}" aria-label="${esc(action + ' ' + item.title)}">${action}</button></div>
+              </li>`;
+            }).join('')}</ol>
+          </section>`;
+        $('#learning-back').onclick = () => go('dashboard');
+        $('#change-goal').onclick = () => go('learningPath', { choose: true });
+        $$('[data-learning-step]').forEach(button => button.onclick = () => openLearningStep(goal, Number(button.dataset.learningStep)));
+      }
+      $('#learning-heading').focus();
     },
 
     // ===== Technologies catalogue =====
@@ -1215,10 +1301,15 @@
       $$('[data-lesson]').forEach(r => r.addEventListener('click', () => go('lesson', { trackId: track.id, lessonId: r.dataset.lesson })));
     },
 
-    lesson({ trackId, lessonId }) {
+    lesson({ trackId, lessonId, goalId }) {
       const track = window.TRACKS.find(t => t.id === trackId);
       const idx = track.lessons.findIndex(l => l.id === lessonId);
       const l = track.lessons[idx];
+      const path = learningActivity(goalId, 'lessonId', lessonId);
+      const nextIndex = path ? path.index + 1 : idx + 1;
+      const hasNext = nextIndex < (path ? path.goal.steps.length : track.lessons.length);
+      const nextLabel = path ? (hasNext ? 'Next step →' : 'View learning path') : 'Next lesson →';
+      const position = path ? `Path step ${path.index + 1} of ${path.goal.steps.length}` : `Lesson ${idx + 1} of ${track.lessons.length}`;
       const done = () => !!Store.data.lessons[l.id];
       if (Store.data.lastTrack !== track.id) { Store.data.lastTrack = track.id; Store.save(); }
       // A lesson can have a coding exercise, a quiz, or both; it is complete when every part is done.
@@ -1261,7 +1352,7 @@
                 const pass = score >= need;
                 $('.quiz-result-host', host).innerHTML = `<div class="quiz-result ${pass ? 'pass' : ''}"><b>${score} / ${l.quiz.length} correct.</b> ${pass ? 'Quiz passed.' : `Get at least ${need} right to pass.`}
                   <span class="spacer"></span><button class="btn sm" data-retry>Retry quiz</button>
-                  ${pass && idx < track.lessons.length - 1 ? '<button class="btn sm primary" data-next>Next lesson →</button>' : ''}</div>`;
+                  ${pass && (path || hasNext) ? `<button class="btn sm primary" data-next>${nextLabel}</button>` : ''}</div>`;
                 $('[data-retry]', host).onclick = paintQuiz;
                 if ($('[data-next]', host)) $('[data-next]', host).onclick = () => $('#next').click();
                 if (pass) complete('quiz');
@@ -1273,14 +1364,20 @@
       };
       const topbar = `
         <div class="topbar">
-          <button class="btn ghost sm" id="back">← ${esc(track.name)}</button>
-          <span class="title">${idx + 1}. ${esc(l.title)}</span>
+          <button class="btn ghost sm" id="back">← ${path ? 'Learning path' : esc(track.name)}</button>
+          <span class="title">${(path?.index ?? idx) + 1}. ${esc(l.title)}</span>
           <span id="done-pill">${done() ? '<span class="pill done">Completed</span>' : ''}</span>
           <span class="spacer"></span>
-          <button class="btn sm" id="prev" ${idx === 0 ? 'disabled' : ''}>← Previous</button>
-          <button class="btn sm" id="next" ${idx === track.lessons.length - 1 ? 'disabled' : ''}>Next →</button>
+          <button class="btn sm" id="prev" ${(path?.index ?? idx) === 0 ? 'disabled' : ''}>← Previous</button>
+          <button class="btn sm" id="next" ${!path && !hasNext ? 'disabled' : ''}>${path ? nextLabel : 'Next →'}</button>
         </div>`;
       const wireNav = () => {
+        if (path) {
+          $('#back').onclick = () => go('learningPath');
+          $('#prev').onclick = () => openLearningStep(path.goal, path.index - 1);
+          $('#next').onclick = () => openLearningStep(path.goal, nextIndex);
+          return;
+        }
         $('#back').onclick = () => go('track', { trackId });
         $('#prev').onclick = () => go('lesson', { trackId, lessonId: track.lessons[idx - 1].id });
         $('#next').onclick = () => go('lesson', { trackId, lessonId: track.lessons[idx + 1].id });
@@ -1294,7 +1391,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
         view.className = 'view full';
         view.innerHTML = `${topbar}
           <div class="reader"><article class="lesson-body card">
-            <div class="muted small">${esc(track.name)}${l.chapter ? ` · ${esc(l.chapter)}` : ""} · Lesson ${idx + 1} of ${track.lessons.length}</div>
+            <div class="muted small">${esc(track.name)}${l.chapter ? ` · ${esc(l.chapter)}` : ""} · ${position}</div>
             <h2 style="margin-top:4px">${esc(l.title)}</h2>
             ${l.body}
             <h3 style="margin-top:18px">Example</h3>
@@ -1393,23 +1490,25 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
       $$('[data-problem]').forEach(r => r.onclick = () => go('problem', { id: r.dataset.problem, filter }));
     },
 
-    problem({ id, filter = 'All' }) {
+    problem({ id, filter = 'All', goalId }) {
       const p = allProblems.find(problem => problem.id === id);
       if (!p) return go('practice');
       const topic = Object.keys(practiceTopics).find(key => practiceTopics[key].problems.includes(p));
       const { name, grade, button, checksTitle, editorLang, fixtureTitle = 'Exercise HTML' } = practiceTopics[topic];
-      let lang = grade ? topic : Store.data.lastLang || 'js';
+      const path = learningActivity(goalId, 'problemId', id);
+      let lang = grade ? topic : path?.goal.steps[path.index].language || Store.data.lastLang || 'js';
       const dk = () => `problem:${p.id}:${lang}`;
       $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'practice'));
       view.className = 'view full';
       view.innerHTML = `
         <div class="topbar">
-          <button class="btn ghost sm" id="back">← Problems</button>
+          <button class="btn ghost sm" id="back">← ${path ? 'Learning path' : 'Problems'}</button>
           <span class="title">${esc(p.title)}</span>
           <span class="pill ${p.difficulty}">${p.difficulty}</span>
           <span id="solved-pill">${Store.data.solved[p.id] ? '<span class="pill done">Solved</span>' : ''}</span>
           <span class="spacer"></span>
           ${grade ? `<span class="pill">${name}</span>` : '<div class="seg"><button data-lang="js">JavaScript</button><button data-lang="py">Python</button></div>'}
+          ${path ? `<button class="btn sm" id="path-next">${path.index + 1 < path.goal.steps.length ? 'Next step →' : 'View learning path'}</button>` : ''}
         </div>
         <div class="workspace">
           <div class="pane left lesson-body">
@@ -1514,7 +1613,8 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
           $('#hint-box').innerHTML = `<div class="exercise err">⚠ ${esc(err.message)}</div>`;
         }
       };
-      $('#back').onclick = () => go('practice', { filter, topic });
+      $('#back').onclick = () => path ? go('learningPath') : go('practice', { filter, topic });
+      if (path) $('#path-next').onclick = () => openLearningStep(path.goal, path.index + 1);
     },
 
     // ===== Mock interview =====
@@ -1959,7 +2059,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
     const user = await window.Cloud.restore();
     if (user) {
       try { await syncAccount(user); } catch (err) { console.warn('Sync failed', err); }
-      if (current.name === 'dashboard' || current.name === 'account' ||
+      if (['dashboard', 'account', 'learningPath'].includes(current.name) ||
           (current.name === 'docs' && previousDraftOwner !== docDraftOwner)) go(current.name, current.params);
     }
   })();

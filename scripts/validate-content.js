@@ -621,6 +621,29 @@ print(json.dumps([${p.fn.py}(*t["args"]) for t in tests]))
     if (ids.has(p.id)) fail(`duplicate problem id ${p.id}`);
     ids.add(p.id);
   }
+  console.log('Learning paths');
+  const goalIds = new Set();
+  for (const goal of win.LEARNING_GOALS) {
+    checks++;
+    if (!goal.id || goalIds.has(goal.id) || !goal.title || !goal.description) fail(`Invalid learning goal ${goal.id}`);
+    goalIds.add(goal.id);
+    const steps = new Set();
+    if (!goal.steps.some(step => step.lessonId) || !goal.steps.some(step => step.problemId)) {
+      fail(`${goal.id}: add both lessons and practice`);
+    }
+    for (const { trackId, lessonId, problemId, language } of goal.steps) {
+      const key = lessonId ? `lesson:${lessonId}` : `practice:${problemId}`;
+      if (steps.has(key)) fail(`${goal.id}: repeat step ${key}`);
+      steps.add(key);
+      if (lessonId) {
+        const track = win.TRACKS.find(item => item.id === trackId);
+        if (problemId || !track?.lessons.some(lesson => lesson.id === lessonId)) fail(`${goal.id}: invalid lesson ${lessonId}`);
+      } else if (!ids.has(problemId) || (language && !win.PROBLEMS.find(p => p.id === problemId)?.starter[language])) {
+        fail(`${goal.id}: invalid practice problem ${problemId}`);
+      }
+    }
+    console.log(`  ✓ ${goal.title} (${steps.size} steps)`);
+  }
   for (const [label, topic, problems] of [
     ['JavaScript', 'javascript', win.JavaScriptPractice.problems],
     ['Next.js', 'nextjs', win.NextPractice],
