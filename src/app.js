@@ -53,6 +53,10 @@
   // ---------------- Progress store ----------------
   const KEY = 'intervio:progress:v1';
   const OWNER_KEY = 'intervio:owner'; // id of the account whose progress is in this browser ('' = guest)
+  const DOC_DRAFT_KEY = 'intervio:docs-draft:v1:';
+  let docDraftOwner = '';
+  try { docDraftOwner = localStorage.getItem(OWNER_KEY) || ''; } catch (_) { /* Storage may be unavailable. */ }
+  const docDraftPrefix = () => DOC_DRAFT_KEY + encodeURIComponent(docDraftOwner) + ':';
   const emptyData = () => ({ lessons: {}, solved: {}, interviews: [], days: [], drafts: {}, qaKnown: {} });
   const Store = {
     data: (() => {
@@ -97,6 +101,7 @@
 
   /** After sign-in (or on page load with a session): pull cloud progress, merge local guest progress in, push back. */
   async function syncAccount(user) {
+    docDraftOwner = user.id;
     const owner = localStorage.getItem(OWNER_KEY) || '';
     // Progress left in this browser by a *different* account must not leak into this one.
     const local = owner && owner !== user.id ? emptyData() : Store.data;
@@ -113,6 +118,7 @@
     Store.data = emptyData();
     Store.saveLocal();
     localStorage.removeItem(OWNER_KEY);
+    docDraftOwner = '';
     toast('Signed out');
     go('dashboard');
   }
@@ -389,9 +395,51 @@
       <div class="exercise">
         <h3>Assignment</h3>
         <p>${esc(guide.task)}</p>
+        <p class="small muted" id="doc-draft-status" role="status">Drafts are saved in this browser.</p>
         ${renderDocAssignment(guide, assignment)}
       </div>
     </section>`;
+  }
+
+  function bindDocDraft(trackId, pageId) {
+    // Save fields individually so an edit in one tab does not overwrite other fields.
+    const prefix = docDraftPrefix() + trackId + '/' + pageId + ':';
+    const status = $('#doc-draft-status');
+    const fields = $$('#doc-result-form input, #doc-code-form textarea, #doc-ai-form textarea');
+    const unsaved = new Set();
+    const report = message => {
+      if (status.textContent !== message) status.textContent = message;
+    };
+    let restored = false;
+    let unavailable = false;
+    for (const field of fields) {
+      const key = prefix + field.id;
+      const original = field.value;
+      try {
+        const draft = localStorage.getItem(key);
+        if (draft !== null) {
+          field.value = draft;
+          const panel = field.closest('details');
+          if (panel) panel.open = true;
+          restored = true;
+        }
+      } catch (_) {
+        unavailable = true;
+      }
+      field.addEventListener('input', () => {
+        try {
+          if (field.value === original) localStorage.removeItem(key);
+          else localStorage.setItem(key, field.value);
+          unsaved.delete(field);
+          if (!unsaved.size) report('Draft saved in this browser.');
+        } catch (_) {
+          unsaved.add(field);
+          report('This browser could not save your latest edit.');
+        }
+      });
+    }
+    if (unavailable) report('Draft storage is unavailable in this browser.');
+    else if (restored) report('Draft restored from this browser.');
   }
 
   function renderDocAssignment(guide, { fields, code }) {
@@ -952,7 +1000,10 @@
         </div>`;
       $('#back').onclick = () => go('track', { trackId });
       bindTrackTabs(track);
-      if (assignment) bindDocAssignment(p.guide, assignment, track.name + ' / ' + p.title);
+      if (assignment) {
+        bindDocDraft(trackId, p.id);
+        bindDocAssignment(p.guide, assignment, track.name + ' / ' + p.title);
+      }
       $$('.docs a[data-page]').forEach(link => bindDocLink(link, trackId));
       $('#docs-select').onchange = e => {
         go('docs', { trackId, page: e.target.value });
@@ -1721,7 +1772,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
           <div class="row"><button class="btn primary" id="save">Save settings</button><button class="btn" id="test">Test connection</button><span id="test-out" class="muted"></span></div>
           <div class="card">
             <h3>Your data</h3>
-            <p class="muted">${window.Cloud.user ? 'Your progress is saved to your Intervio account and synced across devices.' : 'Your progress is stored only in this browser. <a href="#" data-go-account>Sign in</a> to save it to an account.'} AI API keys never leave this browser except to go to the provider you pick — they are not saved to your account.</p>
+            <p class="muted">${window.Cloud.user ? 'Your progress is saved to your Intervio account and synced across devices.' : 'Your progress is stored only in this browser. <a href="#" data-go-account>Sign in</a> to save it to an account.'} Docs assignment drafts stay in this browser. AI API keys never leave this browser except to go to the provider you pick — they are not saved to your account.</p>
             <div class="row"><button class="btn sm" id="export">Export progress</button><button class="btn sm danger" id="reset-all">Reset all progress</button></div>
           </div>
         </div>`;
@@ -1806,7 +1857,12 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
       };
       if ($('[data-go-account]')) $('[data-go-account]').onclick = (e) => { e.preventDefault(); go('account'); };
       $('#reset-all').onclick = () => {
-        if (!confirm(`Delete all lessons, solved problems, drafts and interview reports${window.Cloud.user ? ' from your account on every device' : ''}? This cannot be undone.`)) return;
+        if (!confirm(`Delete all lessons, solved problems, drafts and interview reports${window.Cloud.user ? ' from your account on every device' : ''}? This includes docs assignment drafts in this browser. This cannot be undone.`)) return;
+        const prefix = docDraftPrefix();
+        for (let index = localStorage.length - 1; index >= 0; index--) {
+          const key = localStorage.key(index);
+          if (key?.startsWith(prefix)) localStorage.removeItem(key);
+        }
         Store.data = emptyData(); Store.save();
         toast('Progress reset');
       };
@@ -1899,10 +1955,12 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
     restoreRoute('replace');
     window.addEventListener('popstate', () => restoreRoute('restore'));
     // Restore the signed-in session (if any) and pull cloud progress, then refresh the view.
+    const previousDraftOwner = docDraftOwner;
     const user = await window.Cloud.restore();
     if (user) {
       try { await syncAccount(user); } catch (err) { console.warn('Sync failed', err); }
-      if (current.name === 'dashboard' || current.name === 'account') go(current.name, current.params);
+      if (current.name === 'dashboard' || current.name === 'account' ||
+          (current.name === 'docs' && previousDraftOwner !== docDraftOwner)) go(current.name, current.params);
     }
   })();
 })();
