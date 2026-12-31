@@ -53,6 +53,7 @@ async function createTypeScriptPracticeCompiler(ts, readLibrary) {
       });
       return { ok: false, error: 'TypeScript type check failed\n' + errors.join('\n') };
     }
+    if (fnName === undefined) return { ok: true };
     program.emit(solution);
     if (js === undefined) return { ok: false, error: 'TypeScript did not emit JavaScript.' };
     return {

@@ -986,5 +986,111 @@ errors¦Use Error("problem") for the first example and a thrown string for the s
     tests: [{ label: '100 fixed draws cover every face without going outside 1 to 6', args: [], expected: [1, 2, 3, 4, 5, 6] }]
   });
 
+
+  function typeOnly(id, instruction, starter, contract) {
+    add('typescript', 'ts-' + id, {
+      lang: 'ts', instruction, starter, contract,
+      async grade(submission, check, onStatus) {
+        const result = await window.Runner.checkTypes(submission, check.contract, onStatus);
+        return result.ok ? { ok: true, results: [{ label: 'The TypeScript compiler accepted all valid uses and rejected the invalid uses', pass: true }] } : result;
+      }
+    });
+  }
+
+  typeOnly('simple-types', 'Export price, name and inStock with number, string and boolean types. The checker tries assigning text to price.',
+    'export let price: unknown = 8;\nexport let name: unknown = "Atlas";\nexport let inStock: unknown = true;',
+    'import { price, name, inStock } from "./solution";\n' +
+    'let localPrice = price;\nconst n: number = price;\nconst s: string = name;\nconst b: boolean = inStock;\n' +
+    'localPrice = 10;\n// @ts-expect-error Price rejects a string\nlocalPrice = "10";');
+  typeOnly('inference', 'Export let count initialized to 5. Use inference and omit a type annotation.',
+    'export let count: unknown = 5;',
+    'import { count } from "./solution";\nlet next = count;\nconst result: number = count;\n' +
+    'next = 6;\n// @ts-expect-error A number count rejects text\nnext = "six";');
+  typeOnly('arrays', 'Export a number array named values. The checker tries pushing a number and a string.',
+    'export const values: unknown[] = [];',
+    'import { values } from "./solution";\nvalues.push(4);\nconst result: number[] = values;\n' +
+    '// @ts-expect-error The array rejects a string\nvalues.push("four");');
+  typeOnly('tuples', 'Export a type called Score for a string name followed by a numeric score.',
+    'export type Score = unknown;',
+    'import type { Score } from "./solution";\nconst correct: Score = ["Ada", 9];\n' +
+    '// @ts-expect-error The tuple rejects swapped positions\nconst swapped: Score = [9, "Ada"];\n' +
+    '// @ts-expect-error The tuple requires both positions\nconst short: Score = ["Ada"];');
+  typeOnly('enums', 'Export enum Status with Draft and Published. Export label(status) accepting only enum members and returning text.',
+    'export enum Status { Draft, Published }\nexport function label(status: unknown) { return ""; }',
+    'import { Status, label } from "./solution";\nconst draft: string = label(Status.Draft);\n' +
+    'const published: string = label(Status.Published);\n// @ts-expect-error Unrelated strings are invalid\nlabel("archived");\n' +
+    '// @ts-expect-error An unrelated number is invalid\nlabel(400);');
+  typeOnly('aliases-interfaces', 'Export Book with a string title and numeric pages. Export first and second typed as Book.',
+    'export type Book = unknown;\nexport const first: Book = { title: "Atlas", pages: 10 };\nexport const second: Book = { title: "Guide", pages: 20 };',
+    'import { first, second, type Book } from "./solution";\nconst a: Book = first;\nconst b: Book = second;\n' +
+    'const pages: number = a.pages + b.pages;\n// @ts-expect-error A book needs pages\nconst missing: Book = { title: "Atlas" };');
+  typeOnly('classes', 'Export a Counter class with a private value and a public increment method.',
+    'export class Counter { value = 0; increment() { this.value += 1; } }',
+    'import { Counter } from "./solution";\nconst counter = new Counter();\ncounter.increment();\n' +
+    '// @ts-expect-error Access to value from outside the class is private\ncounter.value;');
+  typeOnly('utility-types', 'Export Settings with a theme string and alerts boolean. Derive and export EditableSettings with both fields optional.',
+    'export type Settings = { theme: string; alerts: boolean };\nexport type EditableSettings = Settings;',
+    'import type { EditableSettings } from "./solution";\nconst blank: EditableSettings = {};\nconst theme: EditableSettings = { theme: "light" };\n' +
+    'const alerts: EditableSettings = { alerts: false };\n// @ts-expect-error Alerts must be boolean\nconst invalid: EditableSettings = { alerts: "off" };');
+  typeOnly('keyof', 'Export readBook(book, key). Infer the result type from a valid key on Book, which contains title and pages.',
+    'type Book = { title: string; pages: number };\nexport function readBook(book: Book, key: string): unknown { return undefined; }',
+    'import { readBook } from "./solution";\nconst book = { title: "Atlas", pages: 90 };\n' +
+    'const title: string = readBook(book, "title");\nconst pages: number = readBook(book, "pages");\n' +
+    '// @ts-expect-error An unknown key is rejected\nreadBook(book, "missing");\n' +
+    '// @ts-expect-error Reading pages returns a number\nconst wrong: string = readBook(book, "pages");');
+  typeOnly('discriminated-unions', 'Export Result for { ok: true, data: string } or { ok: false, message: string } and export describe(result) returning a string.',
+    'export type Result = { ok: boolean; data?: string; message?: string };\nexport function describe(result: Result): string { return ""; }',
+    'import { describe, type Result } from "./solution";\nconst a: string = describe({ ok: true, data: "Atlas" });\n' +
+    'const b: string = describe({ ok: false, message: "Missing" });\n' +
+    '// @ts-expect-error Success requires data\nconst invalid: Result = { ok: true, message: "Missing" };');
+  typeOnly('template-literal-types', 'Export EventName that permits item-added and item-removed only.',
+    'export type EventName = string;',
+    'import type { EventName } from "./solution";\nconst a: EventName = "item-added";\nconst b: EventName = "item-removed";\n' +
+    '// @ts-expect-error The prefix is fixed\nconst wrongPrefix: EventName = "user-added";\n' +
+    '// @ts-expect-error The suffix is restricted\nconst wrongSuffix: EventName = "item-created";');
+  typeOnly('conditional-types', 'Export ElementOf<T> to infer the element of an array. Resolve other inputs to never.',
+    'export type ElementOf<T> = unknown;',
+    'import type { ElementOf } from "./solution";\nconst a: ElementOf<string[]> = "Atlas";\nconst b: ElementOf<number[]> = 8;\n' +
+    '// @ts-expect-error A string array yields string\nconst wrong: ElementOf<string[]> = 8;\n' +
+    '// @ts-expect-error A non-array yields never\nconst notArray: ElementOf<number> = 8;');
+  typeOnly('mapped-types', 'Export ImmutableSettings. Make every property of Settings readonly.',
+    'type Settings = { theme: string; alerts: boolean };\nexport type ImmutableSettings = Settings;',
+    'import type { ImmutableSettings } from "./solution";\nconst settings: ImmutableSettings = { theme: "dark", alerts: true };\n' +
+    'const a: string = settings.theme;\nconst b: boolean = settings.alerts;\n' +
+    '// @ts-expect-error The theme is readonly\nsettings.theme = "light";\n' +
+    '// @ts-expect-error Alerts are readonly too\nsettings.alerts = false;');
+  typeOnly('satisfies', 'Export themes with light: "#fff" and dark: "#000". Preserve those literals while checking Record<string, string>.',
+    'export const themes: Record<string, string> = { light: "#fff", dark: "#000" };',
+    'import { themes } from "./solution";\nconst light: "#fff" = themes.light;\nconst dark: "#000" = themes.dark;\n' +
+    '// @ts-expect-error Light does not have the dark literal\nconst bad: "#000" = themes.light;');
+  typeOnly('index-signatures', 'Export scores so string keys accept numeric values and reject text values.',
+    'export const scores: Record<string, unknown> = {};',
+    'import { scores } from "./solution";\nscores.Ada = 9;\nconst score: number = scores.Ada;\n' +
+    '// @ts-expect-error A score cannot be a string\nscores.Lin = "ten";');
+  typeOnly('declaration-files', 'Export a declaration for the library function double with a numeric argument and return type. Only the declaration is submitted.',
+    'export declare function double(value: unknown): unknown;',
+    'import { double } from "./solution";\nconst result: number = double(4);\n' +
+    '// @ts-expect-error The library declaration must reject a string\ndouble("4");');
+  typeOnly('react', 'Export Props for a component with a required numeric total. The checker probes the props type independently of rendering.',
+    'export type Props = { total: unknown };',
+    'import type { Props } from "./solution";\nconst valid: Props = { total: 15 };\n' +
+    '// @ts-expect-error The total prop must be numeric\nconst invalid: Props = { total: "15" };\n' +
+    '// @ts-expect-error The prop is required\nconst missing: Props = {};');
+  typeOnly('node', 'Export a route helper named readId with a required string id in its input object. Return a string.',
+    'export function readId(input: object): string { return ""; }',
+    'import { readId } from "./solution";\nconst value: string = readId({ id: "b7" });\n' +
+    '// @ts-expect-error A route input needs an id\nreadId({});\n' +
+    '// @ts-expect-error The id is a string\nreadId({ id: 7 });');
+  typeOnly('ref-types', 'Export Ready as a readonly tuple with exact status "ready" followed by a number.',
+    'export type Ready = [string, number];',
+    'import type { Ready } from "./solution";\nconst state: Ready = ["ready", 2];\n' +
+    '// @ts-expect-error Only the ready literal is accepted\nconst other: Ready = ["waiting", 2];\n' +
+    '// @ts-expect-error Tuple items are readonly\nstate[1] = 3;');
+  typeOnly('ref-utility', 'Export BookSummary using the id and title of Book. Pages must be excluded.',
+    'type Book = { id: string; title: string; pages: number };\nexport type BookSummary = Book;',
+    'import type { BookSummary } from "./solution";\nconst valid: BookSummary = { id: "b7", title: "Atlas" };\n' +
+    '// @ts-expect-error Pages are outside the summary\nvalid.pages;\n' +
+    '// @ts-expect-error Title is required\nconst missing: BookSummary = { id: "b7" };');
+
   return assessments;
 })();

@@ -435,7 +435,7 @@ function runPy(code) {
       }
       const check = win.DocAssignments.codeCheck(track.id, page.id);
       if (check && (!check.instruction || !(check.starter ?? example.run ?? example.code)?.trim() ||
-        !(check.tests?.length || check.output?.length || check.checks?.length || check.problem?.tests?.length))) {
+        !(check.tests?.length || check.output?.length || check.checks?.length || check.problem?.tests?.length || check.contract?.trim()))) {
         fail(`${id}: incomplete assignment code check`);
       }
     }

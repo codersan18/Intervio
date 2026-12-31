@@ -77,6 +77,10 @@ window.Runner = (() => {
     return runJS({ ...payload, code: compiled.js });
   }
 
+  function checkTypes(code, contract, onStatus) {
+    return tsPractice.send({ code, contract }, onStatus);
+  }
+
   /** lang: 'js' | 'ts' | 'py' | 'pandas' | 'sql' | 'node' | 'jsx' | 'ng' (jsx/ng: compile only, for the React/Angular previews). payload: {mode:'run'|'test'|'pandas-test', code, fnName?, tests?} */
   function run(lang, payload, onStatus) {
     if (lang === 'py') return py.send(payload, onStatus);
@@ -94,5 +98,5 @@ window.Runner = (() => {
     return runJS(payload);
   }
 
-  return { run, warmPython: () => py.ensure().catch(() => {}) };
+  return { run, checkTypes, warmPython: () => py.ensure().catch(() => {}) };
 })();
