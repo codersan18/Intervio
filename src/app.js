@@ -1629,22 +1629,27 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
         <div class="card row" style="margin-bottom:18px"><span class="muted">Interviewer:</span> <b>${esc(PROVIDER_NAMES[prov])}</b>
           ${prov === 'offline' ? '<span class="muted small">Works offline. Connect a free AI in settings for a conversational interviewer.</span>' : ''}
           <span class="spacer"></span><button class="btn sm" id="change-ai">Change</button></div>
-        <h3>1. Choose what to be interviewed on</h3>
+        <h3 id="interview-topics" tabindex="-1">1. Choose what to be interviewed on</h3>
         <div class="toolbar">
           <div class="tabs" id="role-tabs"></div>
           <input class="input search" id="rq" type="search" placeholder="Search roles and technologies…" />
         </div>
         <div class="role-grid" id="roles"></div>
-        <div class="selected-role" id="selected-role"></div>
-        <div class="grid cols-3" style="margin-top:18px">
-          <label class="field"><span>2. Experience level</span>
-            <select class="input" id="level">${Object.entries(window.Interview.LEVELS).map(([k, v]) => `<option value="${k}" ${k === (Store.data.lastLevel || 'junior') ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
-          <label class="field"><span>3. Number of questions</span>
-            <select class="input" id="count">${[3, 5, 7].map(n => `<option ${n === 5 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-          <label class="field"><span>Focus (optional${prov === 'offline' ? ', AI providers only' : ''})</span>
-            <input class="input" id="focus" placeholder="e.g. React hooks, system design" ${prov === 'offline' ? 'disabled' : ''}/></label>
-        </div>
-        <button class="btn primary" id="start" style="margin-top:4px">Start interview</button>
+        <section id="interview-setup" class="interview-setup" aria-label="Interview setup" tabindex="-1">
+          <div class="interview-selection">
+            <div class="selected-role" id="selected-role"></div>
+            <button type="button" class="btn sm interview-change-topic">Change topic</button>
+          </div>
+          <div class="grid cols-3 interview-options">
+            <label class="field"><span>2. Experience level</span>
+              <select class="input" id="level">${Object.entries(window.Interview.LEVELS).map(([k, v]) => `<option value="${k}" ${k === (Store.data.lastLevel || 'junior') ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+            <label class="field"><span>3. Number of questions</span>
+              <select class="input" id="count">${[3, 5, 7].map(n => `<option ${n === 5 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+            <label class="field interview-focus"><span>Focus (optional${prov === 'offline' ? ', AI providers only' : ''})</span>
+              <input class="input" id="focus" placeholder="e.g. React hooks, system design" ${prov === 'offline' ? 'disabled' : ''}/></label>
+          </div>
+          <button class="btn primary interview-start" id="start">Start interview</button>
+        </section>
         <h3 style="margin-top:28px">Past interviews</h3>
         <div class="card" style="padding:6px 18px">
           ${Store.data.interviews.length ? Store.data.interviews.slice().reverse().map(i => `
@@ -1656,17 +1661,38 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
               <button class="btn sm ghost danger" data-del="${i.id}" title="Delete">✕</button>
             </div>`).join('') : '<div class="empty">Your interview reports will show up here.</div>'}
         </div>`;
+      const phoneLayout = window.matchMedia('(max-width: 820px)');
+      const setup = $('#interview-setup');
+      const focusSection = (section) => {
+        section.focus({ preventScroll: true });
+        section.scrollIntoView({ block: 'start' });
+      };
+      const paintSelection = () => {
+        const role = window.INTERVIEW_ROLES.find(item => item.id === roleId);
+        $('#selected-role').innerHTML = `Selected: ${badge(role)} <b>${esc(role.name)}</b>`;
+        $$('[data-role]', view).forEach(button => {
+          const selected = button.dataset.role === roleId;
+          button.classList.toggle('selected', selected);
+          button.setAttribute('aria-pressed', String(selected));
+        });
+      };
       const paintRoles = () => {
         const q = $('#rq').value.trim().toLowerCase();
         $('#role-tabs').innerHTML = [{ id: 'all', name: 'All' }, ...window.INTERVIEW_CATEGORIES].map(c => `<button class="tab ${c.id === cat ? 'on' : ''}" data-rcat="${c.id}">${esc(c.name)}</button>`).join('');
         const list = window.INTERVIEW_ROLES.filter(r => (cat === 'all' || r.category === cat) && (!q || (r.name + ' ' + r.desc).toLowerCase().includes(q)));
-        $('#roles').innerHTML = list.map(r => `<button class="role-card ${r.id === roleId ? 'selected' : ''}" data-role="${r.id}">
+        $('#roles').innerHTML = list.map(r => `<button type="button" class="role-card" data-role="${r.id}" aria-controls="interview-setup">
           ${badge(r)}<span class="spacer"><b>${esc(r.name)}</b><span class="muted small">${esc(r.desc)}</span></span></button>`).join('') || '<div class="empty">No match.</div>';
-        const r = window.INTERVIEW_ROLES.find(x => x.id === roleId);
-        $('#selected-role').innerHTML = `Selected: ${badge(r)} <b>${esc(r.name)}</b>`;
+        paintSelection();
         $$('[data-rcat]').forEach(b => b.onclick = () => { cat = b.dataset.rcat; paintRoles(); });
-        $$('[data-role]').forEach(c => c.onclick = () => { roleId = c.dataset.role; paintRoles(); });
       };
+      $('#roles').onclick = e => {
+        const button = e.target.closest('[data-role]');
+        if (!button) return;
+        roleId = button.dataset.role;
+        paintSelection();
+        if (phoneLayout.matches) focusSection(setup);
+      };
+      $('.interview-change-topic').onclick = () => focusSection($('#interview-topics'));
       paintRoles();
       $('#rq').addEventListener('input', paintRoles);
       $$('[data-report]').forEach(b => b.onclick = () => go('report', { id: b.dataset.report }));
@@ -1680,6 +1706,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
         Store.data.lastRole = roleId; Store.data.lastLevel = level; Store.save();
         go('session', { roleId, level, count: +$('#count').value, focus: $('#focus').value.trim() });
       };
+      if (phoneLayout.matches && preset === roleId) focusSection(setup);
     },
 
     session(opts) {
