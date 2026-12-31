@@ -444,36 +444,43 @@
   }
 
   function renderDocAssignment(guide, { fields, code }) {
-    return `<form id="doc-result-form" class="doc-assignment">
+    return `<form id="doc-result-form" class="doc-assignment doc-check-form">
       <p class="small muted">After trying the assignment, enter the requested results.</p>
       ${fields.map(({ before, after, label = 'Result' }, i) => `
         <label class="field" for="doc-answer-${i}"><span>${esc(label)}</span>
           ${before !== undefined ? `<span class="doc-answer-context">${esc(before)}<b>[answer]</b>${esc(after)}</span>` : ''}
           <input id="doc-answer-${i}" class="input" required maxlength="300" autocomplete="off" spellcheck="false">
         </label>`).join('')}
-      <button type="submit" class="btn primary sm">Check answer</button>
-      <div class="doc-assignment-feedback" role="status" hidden></div>
+      <div class="doc-check-actions"><button type="submit" class="btn primary sm" aria-controls="doc-result-feedback">Check answer</button></div>
+      <div id="doc-result-feedback" class="doc-assignment-feedback" role="status" tabindex="-1" hidden></div>
     </form>
     ${code ? `<details class="doc-assignment"><summary>Check your code</summary>
-      <form id="doc-code-form">
+      <form id="doc-code-form" class="doc-check-form">
         <label class="field" for="doc-submission"><span>${esc(code.instruction)}</span>
           <textarea id="doc-submission" class="input doc-submission mono" required maxlength="20000" rows="8" spellcheck="false">${esc(code.starter ?? guide.example.run ?? guide.example.code)}</textarea>
         </label>
-        <button type="submit" class="btn primary sm">Run code checks</button>
-        <div class="doc-assignment-feedback" role="status" hidden></div>
+        <div class="doc-check-actions"><button type="submit" class="btn primary sm" aria-controls="doc-code-feedback">Run code checks</button></div>
+        <div id="doc-code-feedback" class="doc-assignment-feedback" role="status" tabindex="-1" hidden></div>
       </form>
     </details>` : ''}
     ${SETTINGS.provider !== 'offline' ? `<details class="doc-assignment"><summary>Get feedback on your full answer with AI</summary>
-      <form id="doc-ai-form">
+      <form id="doc-ai-form" class="doc-check-form">
         <label class="field" for="doc-full-answer"><span>Your explanation, plan, or code</span>
           <textarea id="doc-full-answer" class="input doc-submission" required maxlength="8000" rows="6"></textarea>
         </label>
         <p class="small muted">Submitting sends your answer to the AI provider selected in Settings.</p>
-        <button type="submit" class="btn sm">Request AI feedback</button>
-        <div class="doc-assignment-feedback doc-ai-feedback" role="status" hidden></div>
+        <div class="doc-check-actions"><button type="submit" class="btn sm" aria-controls="doc-ai-feedback">Request AI feedback</button></div>
+        <div id="doc-ai-feedback" class="doc-assignment-feedback doc-ai-feedback" role="status" tabindex="-1" hidden></div>
       </form>
     </details>` : ''}
     <details class="doc-assignment"><summary>Show expected result</summary><p>${esc(guide.outcome)}</p></details>`;
+  }
+
+  function revealDocFeedback(feedback) {
+    if (!window.matchMedia('(max-width: 820px)').matches || !feedback.isConnected ||
+        feedback.closest('details:not([open])')) return;
+    feedback.focus({ preventScroll: true });
+    feedback.scrollIntoView({ block: 'start' });
   }
 
   function bindDocAssignment(guide, { fields, code }, topic) {
@@ -489,6 +496,7 @@
       feedback.innerHTML = `<b class="${passed === results.length ? 'ok' : 'err'}">${passed} of ${results.length} results matched.</b>
         <ul>${results.map((match, i) => `<li>${esc(fields[i].label || 'Result')}: ${match ? 'Matched.' : 'Try again. Check the assignment and worked example.'}</li>`).join('')}</ul>`;
       results.forEach((match, i) => $(`#doc-answer-${i}`, form).setAttribute('aria-invalid', String(!match)));
+      revealDocFeedback(feedback);
     };
     form.oninput = e => {
       feedback.hidden = true;
@@ -560,6 +568,7 @@
         feedback.hidden = false;
         feedback.textContent = 'Enter your answer before submitting.';
         input.focus();
+        revealDocFeedback(feedback);
         return;
       }
       button.disabled = true;
@@ -581,6 +590,7 @@
       } finally {
         button.disabled = false;
         input.readOnly = false;
+        revealDocFeedback(feedback);
       }
     };
     form.oninput = () => { feedback.hidden = true; };
