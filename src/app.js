@@ -1499,7 +1499,7 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
       let lang = grade ? topic : path?.goal.steps[path.index].language || Store.data.lastLang || 'js';
       const dk = () => `problem:${p.id}:${lang}`;
       $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'practice'));
-      view.className = 'view full';
+      view.className = 'view full practice-view';
       view.innerHTML = `
         <div class="topbar">
           <button class="btn ghost sm" id="back">← ${path ? 'Learning path' : 'Problems'}</button>
