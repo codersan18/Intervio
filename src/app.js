@@ -140,7 +140,48 @@
   const view = $('#view');
   let cleanup = null;
   let current = { name: 'dashboard', params: {} };
-  function go(name, params = {}) {
+  function docsUrl(trackId, page) {
+    const url = new URL(location.pathname, location.origin);
+    url.searchParams.set('docs', trackId);
+    url.searchParams.set('topic', page);
+    return url;
+  }
+
+  function routeFromUrl(state) {
+    const query = new URLSearchParams(location.search);
+    if (query.has('docs')) {
+      return { name: 'docs', params: { trackId: query.get('docs'), page: query.get('topic') } };
+    }
+    return state?.intervio || { name: 'dashboard', params: {} };
+  }
+
+  function go(name, params = {}, historyMode = 'push') {
+    if (name === 'docs' && params.trackId) {
+      const pages = Object.hasOwn(window.DOCS, params.trackId) ? docPages(params.trackId) : [];
+      const requested = params.page || Store.data.docsLast?.[params.trackId];
+      const page = pages.find(candidate => candidate.id === requested) || pages[0];
+      params = page ? { trackId: params.trackId, page: page.id } : {};
+    } else if (name === 'docs') {
+      params = {};
+    }
+    if (historyMode === 'restore' && name === 'docs' && current.name === name &&
+        current.params.trackId === params.trackId && current.params.page === params.page) return;
+
+    const url = new URL(location.href);
+    const isTopic = name === 'docs' && params.page;
+    if (isTopic) {
+      url.searchParams.set('docs', params.trackId);
+      url.searchParams.set('topic', params.page);
+    } else if (url.searchParams.has('docs')) {
+      url.searchParams.delete('docs');
+      url.searchParams.delete('topic');
+    }
+    const routeChanged = new URLSearchParams(location.search).toString() !== url.searchParams.toString();
+    if (routeChanged && historyMode === 'push') url.hash = '';
+    const entry = name === 'session' ? { name: 'interview', params: { roleId: params.roleId } } : { name, params };
+    history[routeChanged && historyMode === 'push' ? 'pushState' : 'replaceState'](
+      { ...history.state, intervio: entry }, '', routeChanged ? url : location.href
+    );
     current = { name, params };
     if (cleanup) { try { cleanup(); } catch (_) { /* ignore */ } cleanup = null; }
     window.speechSynthesis && window.speechSynthesis.cancel();
@@ -148,9 +189,22 @@
     $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === (NAV_OF[name] || name)));
     view.className = 'view';
     view.scrollTop = 0;
+    document.title = 'Intervio';
     (VIEWS[name] || VIEWS.dashboard)(params);
   }
+  function restoreRoute(historyMode) {
+    const { name, params } = routeFromUrl(historyMode === 'restore' ? history.state : null);
+    go(name, params, historyMode);
+  }
   $$('.nav-item').forEach(b => b.addEventListener('click', () => go(b.dataset.view)));
+  function bindDocLink(link, trackId) {
+    link.onclick = e => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      go('docs', { trackId, page: link.dataset.page });
+      $('#docs-topic-title')?.focus({ preventScroll: true });
+    };
+  }
 
   // ---------------- Code editor ----------------
   function mountEditor(host, { value, lang, onChange, onRun }) {
@@ -817,7 +871,7 @@
             </div>
             ${qs.length ? `<div class="doc-tile-progress"><div class="bar"><div style="width:${(100 * knownN / qs.length).toFixed(1)}%"></div></div><span class="muted small">${knownN}/${qs.length} questions known</span></div>` : ''}
             <div class="doc-tile-actions">
-              ${window.DOCS[t.id] ? `<button class="btn primary sm" data-docs="${t.id}" ${lastPage ? `data-page="${lastPage.id}"` : ''}>${lastPage ? 'Continue reading' : 'Read the docs'}</button>` : ''}
+              ${pages.length ? `<a class="btn primary sm" data-docs="${t.id}" data-page="${(lastPage || pages[0]).id}" href="${esc(docsUrl(t.id, (lastPage || pages[0]).id))}">${lastPage ? 'Continue reading' : 'Read the docs'}</a>` : ''}
               ${qs.length ? `<button class="btn sm" data-qa="${t.id}">Interview questions</button>` : ''}
             </div>
             ${lastPage ? `<div class="muted small doc-tile-last">Last read: ${esc(lastPage.title)}</div>` : ''}
@@ -834,7 +888,7 @@
         const draw = () => {
           const list = all.filter(t => docsArea === 'all' || t.category === docsArea);
           $('#doc-grid').innerHTML = list.map(tile).join('');
-          $$('#doc-grid [data-docs]').forEach(b => b.onclick = () => go('docs', { trackId: b.dataset.docs, page: b.dataset.page }));
+          $$('#doc-grid [data-docs]').forEach(link => bindDocLink(link, link.dataset.docs));
           $$('#doc-grid [data-qa]').forEach(b => b.onclick = () => go('qa', { trackId: b.dataset.qa }));
           $$('#doc-grid [data-course]').forEach(b => b.onclick = () => go('track', { trackId: b.dataset.course }));
         };
@@ -853,6 +907,7 @@
       let idx = pages.findIndex(p => p.id === (page || Store.data.docsLast[trackId]));
       if (idx < 0) idx = 0;
       const p = pages[idx];
+      document.title = `${p.title} · ${track.name} · Intervio`;
       const docLang = track.docsLang || track.lang;
       const assignment = p.guide && {
         fields: window.DocAssignments.fields(trackId, p.id, p.guide.outcome, p.guide.task),
@@ -860,6 +915,9 @@
       };
       if (Store.data.docsLast[trackId] !== p.id) { Store.data.docsLast[trackId] = p.id; Store.save(); }
       const prev = pages[idx - 1], next = pages[idx + 1];
+      const shareUrl = docsUrl(trackId, p.id);
+      const topicLink = (topic, className, label, extra = '') =>
+        `<a class="${className}" href="${esc(docsUrl(trackId, topic.id))}" data-page="${topic.id}"${extra}>${esc(label)}</a>`;
       view.innerHTML = `
         <div class="docs-top row">
           <button class="btn ghost sm" id="back">← ${esc(track.name)}</button>
@@ -868,45 +926,85 @@
         </div>
         <div class="docs">
           <aside class="docs-nav">
-            <input class="input" id="docs-q" type="search" placeholder="Search ${pages.length} topics…" />
-            <select class="input docs-select" id="docs-select">${(window.DOCS[trackId]).map(s => `<optgroup label="${esc(s.section)}">${s.pages.map(x => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</optgroup>`).join('')}</select>
-            <nav class="docs-toc">${window.DOCS[trackId].map(s => `<div class="docs-sec">${esc(s.section)}</div>` +
-              s.pages.map(x => `<a class="docs-link ${x.id === p.id ? 'active' : ''}" data-page="${x.id}">${esc(x.title)}</a>`).join('')).join('')}
-              <div class="empty small" id="docs-none" hidden>No topic matches.</div></nav>
+            <input class="input" id="docs-q" type="search" aria-label="Search ${esc(track.name)} topics" aria-controls="docs-toc" placeholder="Search ${pages.length} topics…" />
+            <select class="input docs-select" id="docs-select" aria-label="Jump to a ${esc(track.name)} topic">${window.DOCS[trackId].map(s => `<optgroup label="${esc(s.section)}">${s.pages.map(x => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</optgroup>`).join('')}</select>
+            <p class="small muted docs-search-status" id="docs-search-status" role="status"></p>
+            <nav class="docs-toc" id="docs-toc" aria-label="${esc(track.name)} topics">${window.DOCS[trackId].map(s => `<div class="docs-sec">${esc(s.section)}</div>` +
+              s.pages.map(x => topicLink(x, x.id === p.id ? 'docs-link active' : 'docs-link', x.title,
+                x.id === p.id ? ' aria-current="page"' : '')).join('')).join('')}</nav>
           </aside>
           <article class="card docs-page lesson-body">
             <div class="muted small">${esc(track.name)} · ${esc(p.section)} · page ${idx + 1} of ${pages.length}</div>
-            <h1>${esc(p.title)}</h1>
+            <div class="docs-title">
+              <h1 id="docs-topic-title" tabindex="-1">${esc(p.title)}</h1>
+              <button class="btn sm" type="button" id="docs-copy-link">Copy topic link</button>
+            </div>
+            <p class="small muted docs-search-status" id="docs-share-status" role="status"></p>
+            <input class="input docs-share-url" id="docs-share-url" aria-label="Topic link" type="url" value="${esc(shareUrl)}" readonly hidden />
             ${p.guide ? renderDocGuide(p.guide, docLang, assignment) : ''}
             ${renderDocBody(p.body.map(part => part === p.guide?.example
               ? '<p><a href="#doc-worked-example">See the worked example above</a>.</p>' : part), docLang)}
             <div class="docs-pager">
-              ${prev ? `<button class="btn" data-page="${prev.id}">❮ ${esc(prev.title)}</button>` : '<span></span>'}
-              ${next ? `<button class="btn primary" data-page="${next.id}">${esc(next.title)} ❯</button>` : `<button class="btn primary" data-ttab="qa">Interview questions ❯</button>`}
+              ${prev ? topicLink(prev, 'btn', '❮ ' + prev.title) : '<span></span>'}
+              ${next ? topicLink(next, 'btn primary', next.title + ' ❯') : `<button class="btn primary" data-ttab="qa">Interview questions ❯</button>`}
             </div>
           </article>
         </div>`;
       $('#back').onclick = () => go('track', { trackId });
       bindTrackTabs(track);
       if (assignment) bindDocAssignment(p.guide, assignment, track.name + ' / ' + p.title);
-      const open = (id) => go('docs', { trackId, page: id });
-      $$('[data-page]').forEach(a => a.addEventListener('click', () => open(a.dataset.page)));
-      $('#docs-select').onchange = (e) => open(e.target.value);
-      const active = $('.docs-link.active');
-      if (active) active.scrollIntoView({ block: 'center' });
+      $$('.docs a[data-page]').forEach(link => bindDocLink(link, trackId));
+      $('#docs-select').onchange = e => {
+        go('docs', { trackId, page: e.target.value });
+        $('#docs-topic-title').focus({ preventScroll: true });
+      };
+      $('#docs-copy-link').onclick = async () => {
+        const status = $('#docs-share-status');
+        const field = $('#docs-share-url');
+        try {
+          await navigator.clipboard.writeText(shareUrl.href);
+          field.hidden = true;
+          status.textContent = 'Topic link copied.';
+        } catch (_) {
+          if (!field.isConnected) return;
+          status.textContent = 'Copy the selected link.';
+          field.hidden = false;
+          field.focus();
+          field.select();
+        }
+      };
+      $('.docs-link.active').scrollIntoView({ block: 'center' });
       view.scrollTop = 0;
-      // Search titles and page text.
-      const text = new Map(pages.map(x => [x.id, (x.title + ' ' + x.body.map(b => typeof b === 'string' ? b.replace(/<[^>]+>/g, ' ') : (b.run ?? b.code)).join(' ')).toLowerCase()]));
-      $('#docs-q').addEventListener('input', (e) => {
-        const words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+      // Both layouts use the same search results and real topic links.
+      const text = new Map(pages.map(x => [x.id, [
+        x.title, x.section, x.guide?.intro, x.guide?.task, x.guide?.example?.run ?? x.guide?.example?.code,
+        ...x.body.map(b => typeof b === 'string' ? b.replace(/<[^>]+>/g, ' ') : (b.run ?? b.code))
+      ].join(' ').toLowerCase()]));
+      const search = $('#docs-q');
+      const links = $$('.docs-link');
+      search.addEventListener('input', () => {
+        const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+        $('.docs-nav').classList.toggle('has-query', words.length > 0);
         let shown = 0;
-        $$('.docs-link').forEach(a => { const hit = words.every(w => text.get(a.dataset.page).includes(w)); a.hidden = !hit; shown += hit; });
+        links.forEach(a => {
+          const hit = words.every(w => text.get(a.dataset.page).includes(w));
+          a.hidden = !hit;
+          shown += hit;
+        });
         $$('.docs-sec').forEach(h => {
           let el = h.nextElementSibling, any = false;
           while (el && el.classList.contains('docs-link')) { any ||= !el.hidden; el = el.nextElementSibling; }
           h.hidden = !any;
         });
-        $('#docs-none').hidden = shown > 0;
+        $('#docs-toc').hidden = shown === 0;
+        $('#docs-search-status').textContent = !words.length ? '' : shown
+          ? `${shown} matching ${shown === 1 ? 'topic' : 'topics'}` : 'No matching topics.';
+        $('#docs-toc').scrollTop = 0;
+      });
+      search.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || e.isComposing || !search.value.trim()) return;
+        e.preventDefault();
+        links.find(link => !link.hidden)?.focus();
       });
       // Runnable examples.
       $$('.try').forEach(box => {
@@ -1798,7 +1896,8 @@ orders(id, employee_id, amount, order_date)</code></pre></details>` : '';
     $('#version').textContent = 'v' + await window.intervio.version();
     refreshAccountUi();
     Store.touch();
-    go('dashboard');
+    restoreRoute('replace');
+    window.addEventListener('popstate', () => restoreRoute('restore'));
     // Restore the signed-in session (if any) and pull cloud progress, then refresh the view.
     const user = await window.Cloud.restore();
     if (user) {

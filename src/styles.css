@@ -331,7 +331,8 @@ details.schema { margin: 12px 0; }
 .lesson-body h4 { margin: 18px 0 6px; }
 
 /* ---------- Documentation reader ---------- */
-.docs-link[hidden], .docs-sec[hidden], .qa-item[hidden], .qa-group[hidden], .try-out[hidden] { display: none; }
+.docs-link[hidden], .docs-sec[hidden], .docs-toc[hidden], .docs-share-url[hidden],
+.qa-item[hidden], .qa-group[hidden], .try-out[hidden] { display: none; }
 .docs-top { margin-bottom: 14px; gap: 12px; }
 .track-tabs { flex: 0 1 auto; margin: 4px 0 16px; }
 .docs-top .track-tabs { margin: 0; }
@@ -341,9 +342,15 @@ details.schema { margin: 12px 0; }
 .docs-select { display: none; }
 .docs-toc { overflow: auto; padding-right: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); padding: 6px; }
 .docs-sec { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 12px 10px 4px; }
-.docs-link { display: block; padding: 5px 10px; border-radius: 8px; cursor: pointer; color: var(--text); font-size: 14px; }
+.docs-link { display: block; padding: 5px 10px; border-radius: 8px; cursor: pointer; color: var(--text); font-size: 14px; text-decoration: none; }
 .docs-link:hover { background: var(--panel-2); }
+.docs-link:focus-visible { outline: 2px solid var(--accent-2); outline-offset: -2px; }
 .docs-link.active { background: var(--accent, #6366f1); color: #fff; }
+.doc-tile-actions a.btn, .docs-pager a.btn { text-decoration: none; }
+.docs-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; }
+.docs-title h1:focus { outline: none; }
+.docs-search-status { margin: 0; }
+#docs-share-status:not(:empty), .docs-share-url { margin-bottom: 12px; }
 .docs-page { padding: 26px 32px; min-width: 0; }
 .docs-page h1 { margin: 4px 0 14px; }
 .docs-page h2 { margin: 26px 0 8px; font-size: 20px; }
@@ -416,8 +423,10 @@ details.schema { margin: 12px 0; }
 @media (max-width: 900px) {
   .docs { grid-template-columns: 1fr; }
   .docs-nav { position: static; max-height: none; }
-  .docs-toc, #docs-q { display: none; }
-  .docs-select { display: block; }
+  .docs-nav:not(.has-query) .docs-toc { display: none; }
+  .docs-nav:not(.has-query) .docs-select { display: block; }
+  .docs-toc { max-height: min(40vh, 280px); }
+  .docs-link { padding-block: 9px; }
   .docs-page { padding: 18px; }
   .qa-a { padding-left: 16px; }
 }
